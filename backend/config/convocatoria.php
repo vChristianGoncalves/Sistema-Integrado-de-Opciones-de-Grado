@@ -1,16 +1,24 @@
 <?php
 
 /*
-| Convocatoria de opción de grado vigente (equivale a src/utilidades/institucion.js → CONVOCATORIA).
+| Convocatoria de opción de grado vigente. Única fuente: el frontend la lee de GET /api/convocatoria
+| (src/estado/estadoConvocatoria.js). Para abrir una convocatoria nueva basta cambiar el .env.
 */
 
 return [
-    // Último día para radicar (AAAA-MM-DD, hora de Colombia). Vacío = sin fecha límite.
-    // La convocatoria 2026-20 cerró el 2026-08-14; en desarrollo se deja vacío para poder probar.
+    // Nombre de la convocatoria y periodos académicos que cubre (se muestran al estudiante y a la coordinación).
+    'title' => env('CONVOCATORIA_TITLE', 'Inscripción Opciones de grado programas virtuales y presenciales'),
+    'periods' => env('CONVOCATORIA_PERIODS', '2027-10 · 2027-14-24 · P1'),
+
+    // Último día para radicar (AAAA-MM-DD, hora de Colombia; ese día completo cuenta). Vacío = sin fecha límite.
     'deadline' => env('INSCRIPTION_DEADLINE') ?: null,
 
-    // Texto que se muestra al estudiante cuando la convocatoria está cerrada.
-    'deadline_text' => env('INSCRIPTION_DEADLINE_TEXT', '14 de agosto de 2026'),
+    // Aclaración que acompaña a la fecha límite.
+    'note' => env(
+        'CONVOCATORIA_NOTE',
+        'Este proceso de inscripción es válido para iniciar la opción de grado en los periodos señalados según modalidad. '.
+        'Si no se matricula o aplaza el desarrollo de la opción de grado deberá volver a realizar el proceso.',
+    ),
 
     // Prefijos del consecutivo: SOL-2026-0159 (id interno) y OG-2026-0159 (radicado).
     'request_prefix' => 'SOL',

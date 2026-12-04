@@ -2,7 +2,7 @@
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import {
-  ChevronLeft, ChevronRight, Send, CheckCircle2, AlertTriangle, RotateCcw, Copy, Check, ListChecks, ShieldCheck, MessageSquareWarning,
+  ChevronLeft, ChevronRight, Send, CheckCircle2, AlertTriangle, RotateCcw, Copy, Check, ListChecks, ShieldCheck, MessageSquareWarning, CalendarX2,
 } from 'lucide-vue-next'
 import BotonBase from '@/componentes/comun/BotonBase.vue'
 import EtiquetaEstado from '@/componentes/comun/EtiquetaEstado.vue'
@@ -17,10 +17,12 @@ import Paso3Datos from '@/componentes/estudiante/Paso3Datos.vue'
 import Paso4Confirmacion from '@/componentes/estudiante/Paso4Confirmacion.vue'
 import { useInscriptionStore, INSCRIPTION_STEPS } from '@/estado/estadoInscripcion'
 import { formatDateTime } from '@/utilidades/formato'
-import { INSTITUCION, CONVOCATORIA, ENLACES } from '@/utilidades/institucion'
+import { INSTITUCION, ENLACES } from '@/utilidades/institucion'
 import { STUDENT_STATUS_GUIDE, lastComment } from '@/utilidades/estados'
+import { useCallStore } from '@/estado/estadoConvocatoria'
 
 const store = useInscriptionStore()
+const call = useCallStore()
 const router = useRouter()
 const goToRequests = () => router.push({ name: 'student-requests' })
 const stepComponents = { 1: Paso1Modalidad, 2: Paso2Requisitos, 3: Paso3Datos, 4: Paso4Confirmacion }
@@ -70,13 +72,19 @@ async function copyRadicado() {
   <div>
     <div class="mb-8 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div>
-        <p class="text-xs font-semibold uppercase tracking-wider text-brand-700">{{ INSTITUCION.coordinacion }} · {{ CONVOCATORIA.periodos }}</p>
+        <p class="text-xs font-semibold uppercase tracking-wider text-brand-700">
+          {{ INSTITUCION.coordinacion }}<template v-if="call.periods"> · {{ call.periods }}</template>
+        </p>
         <h1 class="mt-1 text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">Inscripción a opción de grado en modalidad investigativa</h1>
         <p class="mt-2 max-w-3xl text-sm text-muted">
           Esta inscripción es de carácter obligatorio para los estudiantes de pregrado que cursan Procesos Investigativos o Trabajo de Grado I.
         </p>
       </div>
-      <EtiquetaEstado variant="warning" :label="`Fecha máxima: ${CONVOCATORIA.fechaLimiteTexto}`" />
+      <template v-if="call.info">
+        <EtiquetaEstado v-if="!call.isOpen" variant="danger" label="Convocatoria cerrada" />
+        <EtiquetaEstado v-else-if="call.deadlineText" variant="warning" :label="`Fecha máxima: ${call.deadlineText}`" />
+        <EtiquetaEstado v-else variant="success" label="Convocatoria abierta" />
+      </template>
     </div>
 
     <!-- Carga -->
@@ -180,6 +188,25 @@ async function copyRadicado() {
         <div class="border-t border-slate-100 bg-slate-50/60 px-6 py-4">
           <BotonBase :icon="ListChecks" @click="goToRequests">Ver el detalle de mi solicitud</BotonBase>
         </div>
+      </div>
+      <aside class="space-y-6">
+        <TarjetaResumenEstudiante :profile="store.profile" />
+        <TarjetaAyuda />
+      </aside>
+    </div>
+
+    <!-- Convocatoria cerrada: no se muestra el asistente (el backend también lo rechazaría) -->
+    <div v-else-if="!call.isOpen" class="grid items-start gap-6 lg:grid-cols-3">
+      <div class="card flex flex-col items-center p-10 text-center lg:col-span-2">
+        <span class="grid h-12 w-12 place-items-center rounded-full bg-rose-50 text-rose-500"><CalendarX2 class="h-6 w-6" /></span>
+        <h2 class="mt-4 text-xl font-extrabold">La convocatoria de inscripción está cerrada</h2>
+        <p class="mt-2 max-w-md text-sm text-muted">
+          <template v-if="call.deadlineText">El plazo para radicar terminó el <strong class="text-ink">{{ call.deadlineText }}</strong>. </template>
+          Consulta las fechas de la próxima convocatoria con la {{ INSTITUCION.coordinacion }}.
+        </p>
+        <BotonBase v-if="store.sortedRequests.length" class="mt-6" variant="secondary" :icon="ListChecks" @click="goToRequests">
+          Ver mis solicitudes
+        </BotonBase>
       </div>
       <aside class="space-y-6">
         <TarjetaResumenEstudiante :profile="store.profile" />

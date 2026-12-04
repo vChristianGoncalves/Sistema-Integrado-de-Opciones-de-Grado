@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, onMounted } from 'vue'
 import { RouterLink } from 'vue-router'
 import { FileStack, Hourglass, CheckCircle2, UserX, ArrowRight, AlertTriangle, RotateCcw } from 'lucide-vue-next'
 import TarjetaIndicador from '@/componentes/coordinacion/TarjetaIndicador.vue'
@@ -7,9 +7,12 @@ import TablaSolicitudes from '@/componentes/coordinacion/TablaSolicitudes.vue'
 import PanelDetalleSolicitud from '@/componentes/coordinacion/PanelDetalleSolicitud.vue'
 import BotonBase from '@/componentes/comun/BotonBase.vue'
 import { useCoordinationStore } from '@/estado/estadoCoordinacion'
-import { CONVOCATORIA } from '@/utilidades/institucion'
+import { useCallStore } from '@/estado/estadoConvocatoria'
 
 const coord = useCoordinationStore()
+const call = useCallStore()
+// El indicador solo muestra los periodos: si falla, se omite sin bloquear el panel.
+onMounted(() => call.load().catch(() => {}))
 
 const maxByModality = computed(() => Math.max(1, ...coord.byModality.map((m) => m.count)))
 const maxByFaculty = computed(() => Math.max(1, ...coord.byFaculty.map((f) => f.count)))
@@ -31,7 +34,7 @@ const statusColors = {
     </div>
 
     <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Indicadores">
-      <TarjetaIndicador label="Preinscripciones" :value="coord.kpis.total" :icon="FileStack" tone="brand" :hint="CONVOCATORIA.periodos" :loading="coord.loading" />
+      <TarjetaIndicador label="Preinscripciones" :value="coord.kpis.total" :icon="FileStack" tone="brand" :hint="call.periods" :loading="coord.loading" />
       <TarjetaIndicador label="Por gestionar" :value="coord.kpis.open" :icon="Hourglass" tone="warning" hint="Preinscritas y en validación" :loading="coord.loading" />
       <TarjetaIndicador label="Aprobadas y asignadas" :value="coord.kpis.approved" :icon="CheckCircle2" tone="success" :hint="`Tasa de aprobación: ${coord.kpis.approvalRate} %`" :loading="coord.loading" />
       <TarjetaIndicador label="Sin docente asesor" :value="coord.kpis.withoutAdvisor" :icon="UserX" tone="danger" :hint="`${coord.kpis.rejected} no cumplen · ${coord.kpis.returned} con ajustes`" :loading="coord.loading" />
