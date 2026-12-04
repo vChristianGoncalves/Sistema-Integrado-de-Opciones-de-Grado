@@ -7,6 +7,7 @@ import EtiquetaEstado from '@/componentes/comun/EtiquetaEstado.vue'
 import BotonBase from '@/componentes/comun/BotonBase.vue'
 import ModalBase from '@/componentes/comun/ModalBase.vue'
 import { useCoordinationStore } from '@/estado/estadoCoordinacion'
+import { coordinationService } from '@/servicios/servicioCoordinacion'
 import { ENDORSEMENT_STATUS } from '@/utilidades/estados'
 import { ASIGNATURAS } from '@/utilidades/institucion'
 import { formatDate, formatDateTime, formatBytes, initials } from '@/utilidades/formato'
@@ -85,6 +86,20 @@ async function sendToProgram() {
     notify('La solicitud quedó en validación del programa (aval académico y financiero).')
   } catch (e) {
     notify(e.message, 'danger')
+  }
+}
+
+// ---- Descarga de soportes (solo con el backend real) ----------------------
+const downloadingId = ref(null)
+
+async function downloadDocument(doc) {
+  downloadingId.value = doc.id
+  try {
+    await coordinationService.downloadDocument(request.value.id, doc)
+  } catch (e) {
+    notify(e.message, 'danger')
+  } finally {
+    downloadingId.value = null
   }
 }
 
@@ -322,8 +337,15 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
                   <p class="truncate text-xs text-muted">{{ doc.fileName }} · {{ formatBytes(doc.size) }}</p>
                 </div>
                 <EtiquetaEstado :status="doc.status" kind="document" size="sm" />
-                <button type="button" class="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-ink" :aria-label="`Descargar ${doc.label}`" title="Descarga disponible al conectar el backend">
-                  <Download class="h-4 w-4" />
+                <button
+                  type="button"
+                  class="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
+                  :aria-label="`Descargar ${doc.label}`"
+                  :title="coordinationService.canDownload(doc) ? `Descargar ${doc.fileName}` : 'Archivo no disponible (datos de prueba)'"
+                  :disabled="!coordinationService.canDownload(doc) || downloadingId === doc.id"
+                  @click="downloadDocument(doc)"
+                >
+                  <Download class="h-4 w-4" :class="{ 'animate-pulse': downloadingId === doc.id }" />
                 </button>
               </li>
             </ul>

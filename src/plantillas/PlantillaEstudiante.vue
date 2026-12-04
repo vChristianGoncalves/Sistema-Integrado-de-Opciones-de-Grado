@@ -1,6 +1,6 @@
 <script setup>
 import { RouterView, RouterLink, useRouter } from 'vue-router'
-import { GraduationCap, LogOut, Bell, FilePlus2 } from 'lucide-vue-next'
+import { GraduationCap, LogOut, Bell, FilePlus2, ListChecks } from 'lucide-vue-next'
 import { useAuthStore } from '@/estado/estadoAutenticacion'
 import { useInscriptionStore } from '@/estado/estadoInscripcion'
 import { initials } from '@/utilidades/formato'
@@ -9,6 +9,11 @@ import { INSTITUCION } from '@/utilidades/institucion'
 const auth = useAuthStore()
 const inscription = useInscriptionStore()
 const router = useRouter()
+
+const NAV = [
+  { name: 'student-inscription', label: 'Inscripción', icon: FilePlus2 },
+  { name: 'student-requests', label: 'Mis solicitudes', icon: ListChecks },
+]
 
 async function logout() {
   await auth.logout()
@@ -34,11 +39,13 @@ async function logout() {
 
           <nav class="hidden items-center gap-1 md:flex" aria-label="Principal">
             <RouterLink
-              :to="{ name: 'student-inscription' }"
+              v-for="item in NAV"
+              :key="item.name"
+              :to="{ name: item.name }"
               class="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-ink"
               active-class="!bg-brand-50 !text-ink"
             >
-              <FilePlus2 class="h-4 w-4" /> Inscripción
+              <component :is="item.icon" class="h-4 w-4" /> {{ item.label }}
             </RouterLink>
           </nav>
         </div>
@@ -68,6 +75,19 @@ async function logout() {
           </button>
         </div>
       </div>
+
+      <!-- Menú en pantallas pequeñas -->
+      <nav class="flex gap-1 overflow-x-auto border-t border-slate-100 px-4 py-2 md:hidden" aria-label="Principal (móvil)">
+        <RouterLink
+          v-for="item in NAV"
+          :key="item.name"
+          :to="{ name: item.name }"
+          class="flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-ink"
+          active-class="!bg-brand-50 !text-ink"
+        >
+          <component :is="item.icon" class="h-4 w-4" /> {{ item.label }}
+        </RouterLink>
+      </nav>
     </header>
 
     <main class="flex-1">
