@@ -107,7 +107,7 @@ async function downloadDocument(doc) {
 const ACTIONS = {
   aprobada: {
     title: 'Aprobar y asignar',
-    description: 'Se notificará al estudiante y al docente asesor, y se solicitará la creación del aula virtual.',
+    description: 'Se notificará al estudiante por correo, con el docente asesor asignado.',
     confirm: 'Aprobar',
     variant: 'success',
     tone: 'success',
@@ -116,7 +116,7 @@ const ACTIONS = {
   },
   devuelta: {
     title: 'Solicitar ajustes',
-    description: 'El estudiante podrá corregir la información o regularizar el requisito indicado.',
+    description: 'Se notificará al estudiante por correo con tu observación; podrá radicar una nueva preinscripción con la información corregida.',
     confirm: 'Enviar solicitud de ajustes',
     variant: 'primary',
     tone: 'info',
