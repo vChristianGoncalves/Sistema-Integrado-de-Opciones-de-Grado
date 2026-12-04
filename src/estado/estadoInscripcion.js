@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { ref, reactive, computed } from 'vue'
 import { studentService } from '@/servicios/servicioEstudiante'
 import { evaluateRequirement, isModalityAvailableFor } from '@/utilidades/requisitos'
+import { ACTIVE_STATUSES } from '@/utilidades/estados'
 import { useAuthStore } from './estadoAutenticacion'
 
 export const INSCRIPTION_STEPS = [
@@ -24,6 +25,10 @@ export const useInscriptionStore = defineStore('inscription', () => {
   const profile = ref(null)
   const modalities = ref([])
   const requirementsCatalog = ref([])
+  /** Solicitudes radicadas por el estudiante (la más reciente primero). */
+  const myRequests = ref([])
+  const loadingRequests = ref(false)
+  const requestsError = ref(null)
 
   const initialized = ref(false)
   const loading = ref(false)
@@ -55,6 +60,19 @@ export const useInscriptionStore = defineStore('inscription', () => {
   const manualRequirements = computed(() => evaluatedRequirements.value.filter((r) => r.status === 'pendiente'))
   const requirementsOk = computed(() => blockingRequirements.value.length === 0)
 
+  const sortedRequests = computed(() =>
+    [...myRequests.value].sort((a, b) => new Date(b.submittedAt) - new Date(a.submittedAt)),
+  )
+
+  /** Solicitud vigente: mientras exista, no se puede radicar otra (art. 25). */
+  const activeRequest = computed(() => sortedRequests.value.find((r) => ACTIVE_STATUSES.includes(r.status)) ?? null)
+
+  /** Última solicitud, si terminó devuelta o rechazada: el estudiante debe ver el motivo antes de radicar otra. */
+  const lastClosedRequest = computed(() => {
+    const latest = sortedRequests.value[0]
+    return latest && !ACTIVE_STATUSES.includes(latest.status) ? latest : null
+  })
+
   const uploadedDocuments = computed(() => {
     if (!selectedModality.value) return []
     return selectedModality.value.documents.map((d) => ({ ...d, files: form.documents[d.key] ?? [] }))
@@ -74,11 +92,27 @@ export const useInscriptionStore = defineStore('inscription', () => {
       profile.value = p
       modalities.value = m
       requirementsCatalog.value = r
+      // Sin saber si ya tiene una solicitud activa no se muestra el asistente.
+      myRequests.value = await studentService.getMyRequests(p.code)
       initialized.value = true
     } catch (e) {
       loadError.value = e.message ?? 'No fue posible cargar la información.'
     } finally {
       loading.value = false
+    }
+  }
+
+  /** Vuelve a consultar las solicitudes (estado actualizado por la coordinación). */
+  async function loadMyRequests() {
+    if (!profile.value) return
+    loadingRequests.value = true
+    requestsError.value = null
+    try {
+      myRequests.value = await studentService.getMyRequests(profile.value.code)
+    } catch (e) {
+      requestsError.value = e.message ?? 'No fue posible consultar tus solicitudes.'
+    } finally {
+      loadingRequests.value = false
     }
   }
 
@@ -162,6 +196,8 @@ export const useInscriptionStore = defineStore('inscription', () => {
         acceptTerms: form.acceptTerms,
         acceptDataPolicy: form.acceptDataPolicy,
       })
+      // La radicación ya quedó hecha: si esta consulta falla, solo se ve el error en "Mis solicitudes".
+      await loadMyRequests()
       return result.value
     } catch (e) {
       submitError.value = e.message ?? 'No fue posible radicar la preinscripción.'
@@ -182,12 +218,12 @@ export const useInscriptionStore = defineStore('inscription', () => {
 
   return {
     // state
-    currentStep, maxReachedStep, profile, modalities, requirementsCatalog,
+    currentStep, maxReachedStep, profile, modalities, requirementsCatalog, myRequests, loadingRequests, requestsError,
     initialized, loading, loadError, submitting, submitError, result, errors, form,
     // getters
     availableModalities, selectedModality, evaluatedRequirements, blockingRequirements, manualRequirements,
-    requirementsOk, uploadedDocuments,
+    requirementsOk, uploadedDocuments, sortedRequests, activeRequest, lastClosedRequest,
     // actions
-    init, selectModality, validateStep, nextStep, prevStep, goToStep, submit, reset,
+    init, loadMyRequests, selectModality, validateStep, nextStep, prevStep, goToStep, submit, reset,
   }
 })
