@@ -103,7 +103,7 @@ El backend cubre **todo el contrato del frontend**. En este PC el frontend ya us
   la radicación o el cambio de estado no se deshacen (queda en el log). Guardar la validación no envía correo.
   Remitente `MAIL_FROM_*`, respuestas a `CONVOCATORIA_CONTACT_EMAIL`, botón a `FRONTEND_URL/estudiante/mis-solicitudes`.
   Los docentes no tienen correo en la BD: todavía no se les avisa.
-- **56 pruebas / 585 comprobaciones en verde** + prueba de punta a punta contra el servidor real (13 comprobaciones)
+- **57 pruebas / 590 comprobaciones en verde** + prueba de punta a punta contra el servidor real (13 comprobaciones)
   + flujo completo probado a mano en el navegador (2026-12-03).
 - Sin ruta `login` (es solo API): `bootstrap/app.php` usa `redirectGuestsTo(null)` en `api/*` para que una petición
   sin token y sin `Accept: application/json` reciba 401 y no 500.
@@ -224,8 +224,27 @@ Transiciones: `pendiente → en_revision | devuelta | rechazada`; `en_revision �
 - **Backend → NO en Vercel** (sin PHP oficial, disco efímero, sin colas).
 - **Desarrollo:** local (gratis).
 - **Demostración, sin gastar:**
-  - Opción A (preferida): GitHub Student Developer Pack → crédito DigitalOcean (≈200 USD / 1 año) → un VPS con Laravel + PostgreSQL + archivos en disco. Requiere instalar y mantener el servidor (Nginx, PHP-FPM, HTTPS con Let's Encrypt, firewall, backups). Se puede preparar un script `deploy/instalar.sh`.
-  - Opción B: Render gratis (Docker; se duerme a los 15 min; sin disco persistente; SMTP bloqueado) + PostgreSQL gratis externo (no la de Render: expira a los 30 días) + almacenamiento externo (p. ej. Supabase Storage).
+  - ~~DigitalOcean con el GitHub Student Developer Pack~~: **descartado** (2026-12-04). DigitalOcean salió del pack:
+    el último día para canjear fue el 2026-07-31 y los créditos vencieron el 2026-08-01. Además, a DaniusFts1 no le
+    aprobaron el pack. No crear una segunda cuenta de GitHub para pedirlo (los términos permiten una cuenta gratuita
+    por persona): se añade el correo institucional a la cuenta actual y se vuelve a solicitar.
+  - Opción A: **presentar desde este PC** (los 3 procesos locales); si otros deben entrar, túnel gratuito (Cloudflare Tunnel)
+    mientras el PC esté encendido. Gratis y sin dependencias externas.
+  - Opción B: Vercel + Render gratis (Docker; se duerme a los 15 min y tarda ~1 min en despertar; 750 h/mes; sin disco
+    persistente: los PDF se pierden) + Neon (PostgreSQL gratis, 1 GB, se apaga a los 5 min y despierta solo) +
+    opcional Supabase Storage para conservar los PDF (1 GB; pausa el proyecto tras 1 semana sin actividad).
+  - **Opción C (elegida, 2026-12-04): Azure for Students**, activado con el correo institucional: 100 USD de crédito,
+    vence el **2027-12-04**, sin tarjeta (si se acaba el crédito, los servicios se detienen; no se cobra).
+    Plan: **una sola máquina virtual Linux B1s** (gratis 12 meses si está en los servicios gratuitos de la cuenta; por
+    confirmar) con Nginx + PHP 8.3 + PostgreSQL + `queue:work` (systemd) + PDF en disco + HTTPS con Let's Encrypt
+    sobre el nombre DNS de Azure (obligatorio: el frontend en Vercel es HTTPS). Costo esperado: la IP pública
+    (~3–4 USD/mes). Script previsto: `deploy/instalar.sh`.
+- **Reparto (2026-12-04):** el **frontend lo publica un compañero en Vercel** (guía: `deploy/VERCEL.md`; `vercel.json`
+  en la raíz) y **el backend en Azure lo configura DaniusFts1**. Intercambio: Vercel → backend
+  (`CORS_ALLOWED_ORIGINS` y `FRONTEND_URL`); backend → Vercel (`VITE_API_BASE_URL=https://…/api`,
+  `VITE_USE_MOCK_DATA=false`, y volver a desplegar porque las `VITE_*` se leen al compilar). Mientras tanto Vercel
+  puede funcionar con `VITE_USE_MOCK_DATA=true`. El CORS admite patrones (`CORS_ALLOWED_ORIGIN_PATTERNS`) para las
+  vistas previas de Vercel; no usar uno para todo `*.vercel.app`.
 - **Producción:** preguntar a TI de la universidad; hay datos personales (Ley 1581 de 2012).
 
 ---
@@ -352,6 +371,11 @@ php vendor\bin\pint                # formatear código
   "Mis solicitudes"). La de coordinación ahora muestra el número de solicitudes por gestionar y lleva a la bandeja
   con ese filtro. Los 8 docentes de prueba tienen nombres inventados verosímiles (antes "Docente asesor FCE 1"…),
   cambiados igual en `src/simulados/` y `backend/database/seeders/data/` y en las pruebas.
+- **Alojamiento:** el Student Pack no fue aprobado y DigitalOcean ya no está en el pack (créditos vencidos el 2026-08-01).
+  Se descarta esa opción; quedan presentar desde este PC, Render + Neon + Vercel, o Azure for Students (ver sección 4).
+- **Decisión: publicar.** Activado Azure for Students (100 USD hasta 2027-12-04). Frontend → Vercel (lo hace un
+  compañero), backend → máquina virtual en Azure. Añadidos `vercel.json`, `deploy/VERCEL.md`,
+  `CORS_ALLOWED_ORIGIN_PATTERNS` y `tests/Feature/CorsTest.php`.
 
 ---
 
@@ -374,9 +398,14 @@ php vendor\bin\pint                # formatear código
 - [ ] (Opcional) Para enviarlos de verdad: SMTP (Mailtrap para pruebas, o la cuenta institucional en producción).
 - [ ] (Opcional) Avisar al docente asesor al aprobar: falta su correo en la tabla `advisors`.
 - [x] Detalles visibles: campana (quitada en estudiante, útil en coordinación) y nombres verosímiles de docentes.
-- [ ] Publicar: frontend en Vercel (`vercel.json`) + backend con PostgreSQL (DigitalOcean con el GitHub Student
-      Developer Pack, o Render). Producción: `APP_DEBUG=false`, HTTPS, CORS con el dominio de Vercel, límites de subida, backups.
-- [ ] Revisar si se puede usar el GitHub Student Developer Pack.
+- [x] Decidir cómo se presenta: publicada (frontend en Vercel, backend en Azure for Students).
+- [x] `vercel.json` y guía `deploy/VERCEL.md` para el compañero; CORS con patrones opcionales.
+- [ ] Abrir y fusionar el PR `feature/demo` → `Main` (Vercel publica desde `Main`; ahí debe estar `vercel.json`).
+- [ ] Confirmar los servicios gratuitos de la cuenta de Azure (B1s Linux, discos) antes de crear la máquina.
+- [ ] Crear la máquina virtual y escribir/ejecutar `deploy/instalar.sh` (Nginx, PHP 8.3, PostgreSQL, HTTPS, cola,
+      firewall, swap, copias de la BD, límites de subida, `APP_DEBUG=false`).
+- [ ] Intercambiar direcciones con el compañero (CORS/FRONTEND_URL ↔ VITE_API_BASE_URL) y probar de punta a punta.
+- [x] Revisar si se puede usar el GitHub Student Developer Pack: no aprobado, y DigitalOcean ya no está en el pack.
 
 ### Para uso real (después de la demostración)
 - [ ] Cuentas reales: hoy solo existen las 2 de prueba; no hay creación de usuarios ni "olvidé mi contraseña".
