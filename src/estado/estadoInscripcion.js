@@ -159,6 +159,8 @@ export const useInscriptionStore = defineStore('inscription', () => {
         documents: form.documents,
         observations: form.observations,
         requirements: evaluatedRequirements.value,
+        acceptTerms: form.acceptTerms,
+        acceptDataPolicy: form.acceptDataPolicy,
       })
       return result.value
     } catch (e) {
