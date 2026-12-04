@@ -282,7 +282,8 @@ php vendor\bin\pint                # formatear código
 - `vite.config.js` ignora `backend/` al vigilar archivos: las vistas compiladas de Laravel hacían caer a Vite (`EBUSY`).
 - **Correos en modo log:** quedan completos en `backend/storage/logs/correos.log` (`MAIL_MAILER=log`, `MAIL_LOG_CHANNEL=correos`).
 - Para empezar de cero: `php artisan migrate:fresh --seed`, borrar `backend/storage/app/private/solicitudes/` y
-  **volver a arrancar `php artisan queue:work`** (al borrar la caché el trabajador recibe la señal de reinicio y se detiene).
+  **volver a arrancar `php artisan queue:work`** (al reconstruir la BD el trabajador se detiene: recibe la señal de
+  reinicio o falla porque la tabla `cache` desaparece un momento; es normal).
   Después de cambiar el `.env`: `php artisan queue:restart` y arrancarlo de nuevo (lee la configuración una sola vez).
 
 ### Ajustes del PHP de Herd (este PC)
@@ -347,6 +348,10 @@ php vendor\bin\pint                # formatear código
   Nueva `tests/Feature/StudentMailTest.php`: 56 pruebas en verde.
 - Corregido: Vite se caía (`EBUSY`) al vigilar los temporales de `backend/storage`; ahora ignora `backend/` y usa
   `strictPort`. Base de datos reiniciada con los datos de prueba al terminar.
+- **Detalles visibles:** se quitó la campana falsa del estudiante (su punto rojo no significaba nada; para eso está
+  "Mis solicitudes"). La de coordinación ahora muestra el número de solicitudes por gestionar y lleva a la bandeja
+  con ese filtro. Los 8 docentes de prueba tienen nombres inventados verosímiles (antes "Docente asesor FCE 1"…),
+  cambiados igual en `src/simulados/` y `backend/database/seeders/data/` y en las pruebas.
 
 ---
 
@@ -368,7 +373,7 @@ php vendor\bin\pint                # formatear código
 - [x] Correos (confirmación de radicado, cambios de estado) con colas, en modo log (`storage/logs/correos.log`).
 - [ ] (Opcional) Para enviarlos de verdad: SMTP (Mailtrap para pruebas, o la cuenta institucional en producción).
 - [ ] (Opcional) Avisar al docente asesor al aprobar: falta su correo en la tabla `advisors`.
-- [ ] Detalles visibles: campana de notificaciones con punto rojo falso; docentes "Docente asesor FCE 1" → nombres verosímiles.
+- [x] Detalles visibles: campana (quitada en estudiante, útil en coordinación) y nombres verosímiles de docentes.
 - [ ] Publicar: frontend en Vercel (`vercel.json`) + backend con PostgreSQL (DigitalOcean con el GitHub Student
       Developer Pack, o Render). Producción: `APP_DEBUG=false`, HTTPS, CORS con el dominio de Vercel, límites de subida, backups.
 - [ ] Revisar si se puede usar el GitHub Student Developer Pack.
