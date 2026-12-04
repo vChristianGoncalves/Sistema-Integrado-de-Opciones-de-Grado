@@ -1,6 +1,9 @@
 <script setup>
 import { LifeBuoy, Mail, Clock, ExternalLink, ChevronRight } from 'lucide-vue-next'
-import { INSTITUCION, CONVOCATORIA, ENLACES } from '@/utilidades/institucion'
+import { INSTITUCION, ENLACES } from '@/utilidades/institucion'
+import { useCallStore } from '@/estado/estadoConvocatoria'
+
+const call = useCallStore()
 
 const links = [
   { label: 'Reglamento de Investigación (Res. 617 de 2024)', href: ENLACES.reglamento },
@@ -45,8 +48,11 @@ const links = [
       </a>
     </div>
 
-    <p class="mt-4 rounded-lg bg-amber-50 px-3 py-2.5 text-xs leading-relaxed text-amber-800">
-      Fecha máxima de inscripción: <strong>{{ CONVOCATORIA.fechaLimiteTexto }}</strong>. {{ CONVOCATORIA.nota }}
+    <p v-if="call.info" class="mt-4 rounded-lg bg-amber-50 px-3 py-2.5 text-xs leading-relaxed text-amber-800">
+      <template v-if="call.deadlineText">
+        {{ call.isOpen ? 'Fecha máxima de inscripción:' : 'La inscripción cerró el' }} <strong>{{ call.deadlineText }}</strong>.
+      </template>
+      {{ call.note }}
     </p>
   </section>
 </template>

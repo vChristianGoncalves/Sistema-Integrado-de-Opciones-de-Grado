@@ -4,6 +4,7 @@ import { studentService } from '@/servicios/servicioEstudiante'
 import { evaluateRequirement, isModalityAvailableFor } from '@/utilidades/requisitos'
 import { ACTIVE_STATUSES } from '@/utilidades/estados'
 import { useAuthStore } from './estadoAutenticacion'
+import { useCallStore } from './estadoConvocatoria'
 
 export const INSCRIPTION_STEPS = [
   { id: 1, title: 'Modalidad', description: 'Elige tu opción de grado' },
@@ -88,6 +89,8 @@ export const useInscriptionStore = defineStore('inscription', () => {
         studentService.getProfile(auth.user?.studentId),
         studentService.getModalities(),
         studentService.getRequirements(),
+        // Sin saber si la convocatoria está abierta tampoco se muestra el asistente.
+        useCallStore().load(),
       ])
       profile.value = p
       modalities.value = m

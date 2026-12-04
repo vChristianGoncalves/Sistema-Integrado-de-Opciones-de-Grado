@@ -10,7 +10,8 @@ Las entradas más recientes van al final de cada sección. Fechas en formato AAA
 **SIA-OG — Sistema Integrado de Opciones de Grado** de la Corporación Universitaria Iberoamericana
 (Dirección de Investigación y Transferencia · Coordinación de Investigación y Creación).
 
-- Repositorio: https://github.com/vChristianGoncalves/Sistema-Integrado-de-Opciones-de-Grado (rama `Main`)
+- Repositorio: https://github.com/vChristianGoncalves/Sistema-Integrado-de-Opciones-de-Grado (rama principal `Main`;
+  se trabaja en ramas `feature/*` y se fusiona con pull request desde la web de GitHub)
 - Carpeta local: `C:\Users\HP\Sistema-Integrado-de-Opciones-de-Grado`
 - Es un proyecto universitario: **no se quiere gastar dinero** en infraestructura.
 
@@ -43,7 +44,8 @@ Cambiar a backend real = poner `VITE_USE_MOCK_DATA=false` en `.env`; las vistas 
 | "Mis solicitudes" del estudiante | `src/vistas/estudiante/VistaMisSolicitudes.vue`, `src/componentes/estudiante/TarjetaSolicitud.vue` |
 | Motor de reglas de requisitos (`>=`, `<=`, `==`, `in`) | `src/utilidades/requisitos.js` |
 | Estados y etiquetas | `src/utilidades/estados.js` |
-| Datos de la convocatoria (fechas, contacto) | `src/utilidades/institucion.js` |
+| Convocatoria vigente (periodos, fecha límite, abierta/cerrada) | `src/estado/estadoConvocatoria.js` ← `src/servicios/servicioConvocatoria.js` ← `GET /convocatoria` |
+| Datos institucionales (contacto, enlaces) y convocatoria del modo simulado | `src/utilidades/institucion.js` |
 | Servicios (único punto que cambia al integrar backend) | `src/servicios/*.js` |
 | Datos simulados (forma que debe imitar el backend) | `src/simulados/*.json`, `src/simulados/baseDatos.js` |
 
@@ -94,7 +96,7 @@ El backend cubre **todo el contrato del frontend**. En este PC el frontend ya us
 - `GET /coordinacion/solicitudes/{id}/documentos/{docId}`: descarga (el documento debe ser de esa solicitud).
   Las solicitudes de prueba no tienen archivo → 404 con mensaje claro.
 - Mensajes de validación en español: `backend/lang/es.json` y `backend/lang/es/validation.php`.
-- **46 pruebas / 546 comprobaciones en verde** + prueba de punta a punta contra el servidor real (13 comprobaciones)
+- **50 pruebas / 554 comprobaciones en verde** + prueba de punta a punta contra el servidor real (13 comprobaciones)
   + flujo completo probado a mano en el navegador (2026-12-03).
 - Sin ruta `login` (es solo API): `bootstrap/app.php` usa `redirectGuestsTo(null)` en `api/*` para que una petición
   sin token y sin `Accept: application/json` reciba 401 y no 500.
@@ -129,7 +131,7 @@ El backend cubre **todo el contrato del frontend**. En este PC el frontend ya us
 | Lógica de radicar | `backend/app/Services/InscriptionSubmission.php` + `app/Http/Requests/StoreInscriptionRequest.php` |
 | Lógica de coordinación | `backend/app/Services/CoordinationWorkflow.php` |
 | Motor de requisitos (copia del de JS) | `backend/app/Services/RequirementEvaluator.php` |
-| Datos de la convocatoria (fecha límite, asignaturas, prefijos) | `backend/config/convocatoria.php` |
+| Datos de la convocatoria (periodos, fecha límite, asignaturas, prefijos) | `backend/config/convocatoria.php` + `.env`; lógica en `app/Services/Convocatoria.php` |
 | Traducciones | `backend/lang/` |
 | Tablas | `backend/database/migrations/2026_12_04_100*` |
 | Datos de prueba | `backend/database/seeders/` |
@@ -150,8 +152,15 @@ El backend cubre **todo el contrato del frontend**. En este PC el frontend ya us
 - La secuencia del radicado **no se deshace** si un envío falla después de tomar número: puede haber saltos en la
   numeración (normal en PostgreSQL; poco probable porque todas las validaciones van antes). En las pruebas se reinicia
   con `resetRadicadoSequence()` (`tests/TestCase.php`).
-- Fecha límite: la convocatoria 2026-20 cerró el 2026-08-14. En desarrollo `INSCRIPTION_DEADLINE` está vacío para poder
-  probar; en producción se pone la fecha de la convocatoria vigente.
+- **Convocatoria: una sola fuente, el backend.** `GET /api/convocatoria` (pública) devuelve
+  `{ title, periods, deadline, deadlineText, open, note }` desde `config/convocatoria.php` + `.env`
+  (`INSCRIPTION_DEADLINE`, `CONVOCATORIA_PERIODS`, opcionales `CONVOCATORIA_TITLE`, `CONVOCATORIA_NOTE`).
+  La clase `app/Services/Convocatoria.php` decide si está abierta (el día límite cuenta completo, hora de Colombia) y
+  genera el texto de la fecha en español; la usan el endpoint y la regla de radicar, para que no se contradigan.
+  Se quitó `INSCRIPTION_DEADLINE_TEXT`. Para abrir otra convocatoria basta cambiar el `.env`.
+- **Valores provisionales de la demostración:** periodos "2027-10 · 2027-14-24 · P1", fecha límite 2027-02-13
+  (en `.env`, `.env.example` y en `src/utilidades/institucion.js` para el modo simulado). Cambiarlos cuando se conozcan
+  los reales. `phpunit.xml` deja las pruebas sin fecha límite para no depender del `.env` local.
 - La devolución ("Requiere ajustes") deja la solicitud inactiva: el estudiante radica una nueva (el frontend no tiene
   flujo de corrección). La transición `devuelta → pendiente` existe en el backend, pero la interfaz no la usa.
 - Documentos: la API añade `id` y `downloadable` a cada documento (claves extra que el frontend ignora).
@@ -311,6 +320,13 @@ php vendor\bin\pint                # formatear código
   motivo de la última devolución/rechazo. Enlace en el menú (también en móvil). Revisado en el navegador: OK.
 - Backend: prueba de `GET /estudiantes/me/inscripciones` (solo ve las suyas y los cambios de coordinación). 46 pruebas.
 - **Decisión: el objetivo inmediato es una demostración** (no uso real todavía). Plan en "Pendientes".
+- **PR #1 fusionado en `Main`** (merge `e4845ce`): backend, frontend integrado, documentación, arreglo del 401 y
+  "Mis solicitudes". Borrada la rama local `feature/backend-laravel` (la remota sigue en GitHub).
+- Rama de trabajo nueva: **`feature/demo`** (desde `Main`), para los pendientes de la demostración.
+- **Convocatoria desde el backend** (`GET /api/convocatoria`, ver "Decisiones de diseño"). El frontend muestra
+  periodos y fecha límite desde ahí (inscripción, tarjeta de ayuda, panel de coordinación). Si la convocatoria está
+  cerrada, el estudiante lo ve antes de llenar el asistente. Datos provisionales: 2027-10 · 2027-14-24 · P1, hasta el
+  13 de febrero de 2027. Nueva `tests/Feature/ConvocatoriaTest.php`: 50 pruebas en verde.
 
 ---
 
@@ -326,9 +342,9 @@ php vendor\bin\pint                # formatear código
 - [x] Abrir pull request de `feature/backend-laravel` → `Main` (creado desde la web; `gh` no está instalado en este PC).
 
 ### Para la demostración (objetivo actual), en este orden
-- [ ] Revisar y fusionar el pull request en `Main`.
-- [ ] Convocatoria desde una sola fuente: hoy el frontend muestra "Fecha máxima: 14 de agosto de 2026" (ya vencida),
-      escrita a mano en `src/utilidades/institucion.js`. Endpoint `/convocatoria` en el backend (`config/convocatoria.php`).
+- [x] Revisar y fusionar el pull request en `Main` (PR #1, fusionado el 2026-12-04).
+- [x] Convocatoria desde una sola fuente (`GET /api/convocatoria`). Datos provisionales.
+- [ ] Confirmar los periodos y la fecha límite reales de la convocatoria que se mostrará (cambiar `.env`).
 - [ ] Correos (confirmación de radicado, cambios de estado) con colas. La pantalla de éxito ya promete un correo.
 - [ ] Detalles visibles: campana de notificaciones con punto rojo falso; docentes "Docente asesor FCE 1" → nombres verosímiles.
 - [ ] Publicar: frontend en Vercel (`vercel.json`) + backend con PostgreSQL (DigitalOcean con el GitHub Student
