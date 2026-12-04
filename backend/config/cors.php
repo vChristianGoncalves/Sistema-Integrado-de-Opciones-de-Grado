@@ -22,7 +22,9 @@ return [
     // Orígenes del frontend, separados por coma (CORS_ALLOWED_ORIGINS en .env).
     'allowed_origins' => array_values(array_filter(array_map('trim', explode(',', env('CORS_ALLOWED_ORIGINS', 'http://localhost:5173'))))),
 
-    'allowed_origins_patterns' => [],
+    // Expresiones regulares opcionales (CORS_ALLOWED_ORIGIN_PATTERNS, separadas por coma), p. ej. para las vistas
+    // previas de Vercel: #^https://sia-og-[a-z0-9-]+\.vercel\.app$# . No usar un patrón para todo *.vercel.app.
+    'allowed_origins_patterns' => array_values(array_filter(array_map('trim', explode(',', env('CORS_ALLOWED_ORIGIN_PATTERNS', ''))))),
 
     'allowed_headers' => ['*'],
 
