@@ -40,10 +40,10 @@ export const studentService = {
   },
 
   /**
-   * @param {{ profile, modality, fields, documents, observations, requirements }} payload
+   * @param {{ profile, modality, fields, documents, observations, requirements, acceptTerms, acceptDataPolicy }} payload
    * documents: { [docKey]: File[] }
    */
-  async submitInscription({ profile, modality, fields, documents, observations, requirements }) {
+  async submitInscription({ profile, modality, fields, documents, observations, requirements, acceptTerms, acceptDataPolicy }) {
     if (USE_MOCK_DATA) {
       await mockDelay(1200)
 
@@ -110,6 +110,9 @@ export const studentService = {
     const form = new FormData()
     form.append('modality_id', modality.id)
     form.append('observations', observations ?? '')
+    // Constancia de aceptación (Res. 617/2024 y Ley 1581 de 2012); el backend la exige y la registra.
+    form.append('accept_terms', acceptTerms ? '1' : '0')
+    form.append('accept_data_policy', acceptDataPolicy ? '1' : '0')
     Object.entries(fields).forEach(([key, value]) => form.append(`fields[${key}]`, value ?? ''))
     Object.entries(documents).forEach(([key, files]) =>
       (files ?? []).forEach((file) => form.append(`documents[${key}][]`, file)),
