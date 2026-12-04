@@ -129,7 +129,7 @@ class StudentMailTest extends TestCase
         $this->patchJson('/api/coordinacion/solicitudes/SOL-2026-0158/validacion', [
             'academic_endorsement' => 'aprobado',
             'financial_endorsement' => 'aprobado',
-            'advisor' => 'Docente asesor FCE 1',
+            'advisor' => 'Andrea Carolina Salazar Peña',
             'course' => 'Procesos Investigativos',
             'nrc' => null,
         ])->assertOk();
@@ -140,14 +140,14 @@ class StudentMailTest extends TestCase
         $this->patchJson('/api/coordinacion/solicitudes/SOL-2026-0158/estado', ['status' => 'aprobada'])->assertOk();
 
         Mail::assertQueued(InscriptionStatusChanged::class, fn (InscriptionStatusChanged $mail) => $mail->status === 'aprobada'
-            && $mail->advisor === 'Docente asesor FCE 1');
+            && $mail->advisor === 'Andrea Carolina Salazar Peña');
         Mail::assertQueuedCount(2);
 
         $mail = new InscriptionStatusChanged(
-            InscriptionRequest::findOrFail('SOL-2026-0158'), RequestStatus::Approved, null, 'Docente asesor FCE 1',
+            InscriptionRequest::findOrFail('SOL-2026-0158'), RequestStatus::Approved, null, 'Andrea Carolina Salazar Peña',
         );
         $mail->assertHasSubject('Tu opción de grado fue aprobada · OG-2026-0158');
-        $mail->assertSeeInHtml('Docente asesor FCE 1');
+        $mail->assertSeeInHtml('Andrea Carolina Salazar Peña');
         $mail->assertDontSeeInHtml('Comentario de la Coordinación');
     }
 }
