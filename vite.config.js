@@ -11,5 +11,12 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+    // Si el puerto está ocupado, falla en vez de pasarse a otro (el backend solo permite 5173 en CORS).
+    strictPort: true,
+    watch: {
+      // El backend Laravel vive en backend/: sus archivos temporales (vistas compiladas, logs, soportes)
+      // hacían caer a Vite en Windows (EBUSY) y no son parte del frontend.
+      ignored: ['**/backend/**'],
+    },
   },
 })

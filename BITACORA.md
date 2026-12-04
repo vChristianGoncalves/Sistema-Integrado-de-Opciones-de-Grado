@@ -96,7 +96,14 @@ El backend cubre **todo el contrato del frontend**. En este PC el frontend ya us
 - `GET /coordinacion/solicitudes/{id}/documentos/{docId}`: descarga (el documento debe ser de esa solicitud).
   Las solicitudes de prueba no tienen archivo → 404 con mensaje claro.
 - Mensajes de validación en español: `backend/lang/es.json` y `backend/lang/es/validation.php`.
-- **50 pruebas / 554 comprobaciones en verde** + prueba de punta a punta contra el servidor real (13 comprobaciones)
+- **Correos al estudiante** (`app/Mail/InscriptionReceived`, `InscriptionStatusChanged`; vistas en
+  `resources/views/mail/inscripcion/`): confirmación al radicar y aviso en cada cambio de estado (en validación,
+  aprobada con docente, requiere ajustes y no cumple, con el comentario de coordinación). Van por la cola
+  (`ShouldQueue` + `afterCommit`) y se encolan después de confirmar la transacción, con try/catch: si el correo falla,
+  la radicación o el cambio de estado no se deshacen (queda en el log). Guardar la validación no envía correo.
+  Remitente `MAIL_FROM_*`, respuestas a `CONVOCATORIA_CONTACT_EMAIL`, botón a `FRONTEND_URL/estudiante/mis-solicitudes`.
+  Los docentes no tienen correo en la BD: todavía no se les avisa.
+- **56 pruebas / 585 comprobaciones en verde** + prueba de punta a punta contra el servidor real (13 comprobaciones)
   + flujo completo probado a mano en el navegador (2026-12-03).
 - Sin ruta `login` (es solo API): `bootstrap/app.php` usa `redirectGuestsTo(null)` en `api/*` para que una petición
   sin token y sin `Accept: application/json` reciba 401 y no 500.
@@ -255,6 +262,7 @@ En PowerShell (si `php` no se reconoce, primero: `$env:Path = "C:\Users\HP\.conf
 cd C:\Users\HP\Sistema-Integrado-de-Opciones-de-Grado\backend
 php artisan migrate:fresh --seed   # reconstruye la BD con los datos de prueba
 php artisan serve                  # API en http://localhost:8000/api
+php artisan queue:work             # en OTRA terminal: envía los correos encolados
 php artisan test                   # pruebas
 php vendor\bin\pint                # formatear código
 ```
@@ -266,11 +274,16 @@ php vendor\bin\pint                # formatear código
 ### Frontend conectado al backend real (solo en este PC)
 - `.env.local` en la raíz (ignorado por git, tiene prioridad sobre `.env`): `VITE_USE_MOCK_DATA=false`,
   `VITE_API_BASE_URL=http://localhost:8000/api`. Para volver al modo simulado: borrar `.env.local`.
-- Con `.env.local` activo hay que tener **los dos servidores** corriendo: `php artisan serve` (backend) y `npm run dev` (frontend).
-- **Ojo con el puerto:** si ya hay un Vite viejo en 5173, `npm run dev` se pasa en silencio al 5174 (que no está en CORS)
-  y en el navegador se sigue usando el viejo (que puede estar en modo simulado si arrancó antes de crear `.env.local`).
-  Arrancar con `npm run dev -- --strictPort` para que falle en vez de cambiar de puerto, y cerrar el Vite viejo.
-- Para empezar de cero: `php artisan migrate:fresh --seed` y borrar `backend/storage/app/private/solicitudes/`.
+- Con `.env.local` activo hay que tener **tres procesos** corriendo: `php artisan serve` (API), `php artisan queue:work`
+  (correos; sin él los correos se quedan en la tabla `jobs` y salen cuando arranque) y `npm run dev` (frontend, **desde la
+  raíz**: en `backend/` ese comando arranca otra cosa y falla).
+- **Puerto:** `vite.config.js` tiene `strictPort: true`: si ya hay un Vite viejo en 5173, falla en vez de pasarse en
+  silencio al 5174 (que no está en CORS). Cerrar el viejo y volver a arrancar.
+- `vite.config.js` ignora `backend/` al vigilar archivos: las vistas compiladas de Laravel hacían caer a Vite (`EBUSY`).
+- **Correos en modo log:** quedan completos en `backend/storage/logs/correos.log` (`MAIL_MAILER=log`, `MAIL_LOG_CHANNEL=correos`).
+- Para empezar de cero: `php artisan migrate:fresh --seed`, borrar `backend/storage/app/private/solicitudes/` y
+  **volver a arrancar `php artisan queue:work`** (al borrar la caché el trabajador recibe la señal de reinicio y se detiene).
+  Después de cambiar el `.env`: `php artisan queue:restart` y arrancarlo de nuevo (lee la configuración una sola vez).
 
 ### Ajustes del PHP de Herd (este PC)
 - `C:\Users\HP\.config\herd\bin\php85\php.ini`: `upload_max_filesize = 20M` y `post_max_size = 25M` (antes 2M y 8M,
@@ -327,6 +340,13 @@ php vendor\bin\pint                # formatear código
   periodos y fecha límite desde ahí (inscripción, tarjeta de ayuda, panel de coordinación). Si la convocatoria está
   cerrada, el estudiante lo ve antes de llenar el asistente. Datos provisionales: 2027-10 · 2027-14-24 · P1, hasta el
   13 de febrero de 2027. Nueva `tests/Feature/ConvocatoriaTest.php`: 50 pruebas en verde.
+- Rama `feature/demo` subida a GitHub (respaldo; el PR se abre al terminar los puntos de la demostración).
+- **Decisión: correos en modo log** para la demostración (sin cuentas externas). Implementados la confirmación de
+  radicado y los avisos de cambio de estado, por la cola. `APP_NAME` pasó a "SIA-OG" (sale en el correo). Probado de
+  punta a punta con el servidor y `queue:work`: los correos quedan en `storage/logs/correos.log`.
+  Nueva `tests/Feature/StudentMailTest.php`: 56 pruebas en verde.
+- Corregido: Vite se caía (`EBUSY`) al vigilar los temporales de `backend/storage`; ahora ignora `backend/` y usa
+  `strictPort`. Base de datos reiniciada con los datos de prueba al terminar.
 
 ---
 
@@ -345,7 +365,9 @@ php vendor\bin\pint                # formatear código
 - [x] Revisar y fusionar el pull request en `Main` (PR #1, fusionado el 2026-12-04).
 - [x] Convocatoria desde una sola fuente (`GET /api/convocatoria`). Datos provisionales.
 - [ ] Confirmar los periodos y la fecha límite reales de la convocatoria que se mostrará (cambiar `.env`).
-- [ ] Correos (confirmación de radicado, cambios de estado) con colas. La pantalla de éxito ya promete un correo.
+- [x] Correos (confirmación de radicado, cambios de estado) con colas, en modo log (`storage/logs/correos.log`).
+- [ ] (Opcional) Para enviarlos de verdad: SMTP (Mailtrap para pruebas, o la cuenta institucional en producción).
+- [ ] (Opcional) Avisar al docente asesor al aprobar: falta su correo en la tabla `advisors`.
 - [ ] Detalles visibles: campana de notificaciones con punto rojo falso; docentes "Docente asesor FCE 1" → nombres verosímiles.
 - [ ] Publicar: frontend en Vercel (`vercel.json`) + backend con PostgreSQL (DigitalOcean con el GitHub Student
       Developer Pack, o Render). Producción: `APP_DEBUG=false`, HTTPS, CORS con el dominio de Vercel, límites de subida, backups.
