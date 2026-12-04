@@ -77,4 +77,12 @@ class AuthTest extends TestCase
             ->assertUnauthorized()
             ->assertJsonStructure(['message']);
     }
+
+    public function test_requests_without_token_or_accept_header_get_401_not_500(): void
+    {
+        // Sin "Accept: application/json" (navegador, curl): antes intentaba redirigir a 'login' y daba 500.
+        $this->get('/api/modalidades')
+            ->assertUnauthorized()
+            ->assertJsonPath('message', 'Tu sesión expiró o no es válida. Ingresa de nuevo.');
+    }
 }
