@@ -1,6 +1,9 @@
 <script setup>
 import { ref, onMounted } from 'vue'
-import { ChevronLeft, ChevronRight, Send, CheckCircle2, AlertTriangle, RotateCcw, Copy, Check } from 'lucide-vue-next'
+import { useRouter } from 'vue-router'
+import {
+  ChevronLeft, ChevronRight, Send, CheckCircle2, AlertTriangle, RotateCcw, Copy, Check, ListChecks, ShieldCheck, MessageSquareWarning,
+} from 'lucide-vue-next'
 import BotonBase from '@/componentes/comun/BotonBase.vue'
 import EtiquetaEstado from '@/componentes/comun/EtiquetaEstado.vue'
 import ModalBase from '@/componentes/comun/ModalBase.vue'
@@ -15,8 +18,11 @@ import Paso4Confirmacion from '@/componentes/estudiante/Paso4Confirmacion.vue'
 import { useInscriptionStore, INSCRIPTION_STEPS } from '@/estado/estadoInscripcion'
 import { formatDateTime } from '@/utilidades/formato'
 import { INSTITUCION, CONVOCATORIA, ENLACES } from '@/utilidades/institucion'
+import { STUDENT_STATUS_GUIDE, lastComment } from '@/utilidades/estados'
 
 const store = useInscriptionStore()
+const router = useRouter()
+const goToRequests = () => router.push({ name: 'student-requests' })
 const stepComponents = { 1: Paso1Modalidad, 2: Paso2Requisitos, 3: Paso3Datos, 4: Paso4Confirmacion }
 
 const confirmOpen = ref(false)
@@ -24,6 +30,8 @@ const copied = ref(false)
 
 onMounted(() => {
   if (!store.initialized) store.init()
+  // Si ya estaba cargado, se refresca: la coordinación pudo devolver o rechazar la solicitud.
+  else if (!store.result) store.loadMyRequests()
 })
 
 const scrollTop = () => window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -132,16 +140,76 @@ async function copyRadicado() {
           </ol>
         </div>
 
-        <div class="border-t border-slate-100 bg-slate-50/60 px-6 py-4">
+        <div class="flex flex-col gap-2 border-t border-slate-100 bg-slate-50/60 px-6 py-4 sm:flex-row sm:justify-between">
           <BotonBase variant="secondary" :icon="RotateCcw" @click="store.reset()">Volver al inicio</BotonBase>
+          <BotonBase :icon="ListChecks" @click="goToRequests">Ver el estado de mi solicitud</BotonBase>
         </div>
       </div>
       <aside class="space-y-6"><RutaProceso :current="4" /></aside>
     </div>
 
+    <!-- Ya tiene una opción de grado vigente (art. 25): no se muestra el asistente -->
+    <div v-else-if="store.activeRequest" class="grid items-start gap-6 lg:grid-cols-3">
+      <div class="card overflow-hidden lg:col-span-2">
+        <div class="flex items-start gap-4 px-6 pb-2 pt-8">
+          <span class="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-600"><ShieldCheck class="h-6 w-6" /></span>
+          <div>
+            <h2 class="text-xl font-extrabold">Ya tienes una opción de grado registrada</h2>
+            <p class="mt-1 text-sm text-muted">
+              Solo puedes desarrollar una opción de grado (Res. 617 de 2024, art. 25). Mientras esta solicitud esté vigente no
+              puedes radicar otra.
+            </p>
+          </div>
+        </div>
+
+        <div class="m-6 rounded-xl border border-slate-200 p-5">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div class="min-w-0">
+              <p class="font-mono text-xs font-semibold text-muted">{{ store.activeRequest.radicado }}</p>
+              <p class="mt-0.5 font-semibold text-ink">{{ store.activeRequest.modalityName }}</p>
+              <p class="mt-0.5 text-xs text-muted">Radicada el {{ formatDateTime(store.activeRequest.submittedAt) }}</p>
+            </div>
+            <EtiquetaEstado :status="store.activeRequest.status" />
+          </div>
+          <div class="mt-4 border-t border-slate-100 pt-4 text-sm">
+            <p class="font-semibold text-ink">{{ STUDENT_STATUS_GUIDE[store.activeRequest.status]?.title }}</p>
+            <p class="mt-1 text-slate-600">{{ STUDENT_STATUS_GUIDE[store.activeRequest.status]?.detail }}</p>
+          </div>
+        </div>
+
+        <div class="border-t border-slate-100 bg-slate-50/60 px-6 py-4">
+          <BotonBase :icon="ListChecks" @click="goToRequests">Ver el detalle de mi solicitud</BotonBase>
+        </div>
+      </div>
+      <aside class="space-y-6">
+        <TarjetaResumenEstudiante :profile="store.profile" />
+        <TarjetaAyuda />
+      </aside>
+    </div>
+
     <!-- Asistente -->
     <div v-else class="grid items-start gap-6 lg:grid-cols-3">
       <div class="space-y-6 lg:col-span-2">
+        <!-- Su última solicitud fue devuelta o rechazada: el motivo antes de radicar otra -->
+        <div
+          v-if="store.lastClosedRequest"
+          :class="[
+            'flex items-start gap-3 rounded-xl border p-4 text-sm',
+            store.lastClosedRequest.status === 'rechazada' ? 'border-rose-200 bg-rose-50 text-rose-900' : 'border-sky-200 bg-sky-50 text-sky-900',
+          ]"
+          role="status"
+        >
+          <MessageSquareWarning class="mt-0.5 h-5 w-5 shrink-0" />
+          <div class="min-w-0">
+            <p class="font-semibold">
+              {{ STUDENT_STATUS_GUIDE[store.lastClosedRequest.status]?.title }} ({{ store.lastClosedRequest.radicado }})
+            </p>
+            <p v-if="lastComment(store.lastClosedRequest)" class="mt-1">Comentario de la Coordinación: “{{ lastComment(store.lastClosedRequest) }}”</p>
+            <p class="mt-1 opacity-90">{{ STUDENT_STATUS_GUIDE[store.lastClosedRequest.status]?.detail }}</p>
+            <button type="button" class="mt-2 font-semibold underline" @click="goToRequests">Ver el detalle</button>
+          </div>
+        </div>
+
         <div class="card p-5 sm:p-6">
           <ProgresoPasos :steps="INSCRIPTION_STEPS" :current="store.currentStep" :max-reached="store.maxReachedStep" @go="onGo" />
         </div>

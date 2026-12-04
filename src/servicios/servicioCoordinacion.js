@@ -114,4 +114,36 @@ export const coordinationService = {
     const { data } = await http.patch(`/coordinacion/solicitudes/${id}/estado`, { status, comment })
     return data.data ?? data
   },
+
+  /** Indica si un soporte se puede descargar (los datos simulados no tienen archivos). */
+  canDownload(document) {
+    return !USE_MOCK_DATA && Boolean(document?.downloadable && document?.id)
+  },
+
+  /** Descarga un soporte de la solicitud y lo guarda con su nombre original. */
+  async downloadDocument(requestId, document) {
+    if (!this.canDownload(document)) {
+      throw new ApiError('El archivo no está disponible para descarga.', { status: 404 })
+    }
+    try {
+      const { data } = await http.get(`/coordinacion/solicitudes/${requestId}/documentos/${document.id}`, {
+        responseType: 'blob',
+      })
+      const url = URL.createObjectURL(data)
+      const link = Object.assign(window.document.createElement('a'), { href: url, download: document.fileName })
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
+    } catch (e) {
+      // Con responseType 'blob' el mensaje de error del servidor llega como Blob: se lee aquí.
+      if (e?.data instanceof Blob) {
+        try {
+          const body = JSON.parse(await e.data.text())
+          throw new ApiError(body.message ?? e.message, { status: e.status })
+        } catch (parsed) {
+          if (parsed instanceof ApiError) throw parsed
+        }
+      }
+      throw e
+    }
+  },
 }

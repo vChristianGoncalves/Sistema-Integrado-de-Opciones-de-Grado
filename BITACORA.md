@@ -1,0 +1,344 @@
+# Bitácora del proyecto SIA-OG
+
+Registro de decisiones, configuración y cambios, para no perder el contexto entre sesiones.
+Las entradas más recientes van al final de cada sección. Fechas en formato AAAA-MM-DD.
+
+---
+
+## 1. Qué es el proyecto
+
+**SIA-OG — Sistema Integrado de Opciones de Grado** de la Corporación Universitaria Iberoamericana
+(Dirección de Investigación y Transferencia · Coordinación de Investigación y Creación).
+
+- Repositorio: https://github.com/vChristianGoncalves/Sistema-Integrado-de-Opciones-de-Grado (rama `Main`)
+- Carpeta local: `C:\Users\HP\Sistema-Integrado-de-Opciones-de-Grado`
+- Es un proyecto universitario: **no se quiere gastar dinero** en infraestructura.
+
+### Dos roles
+- **Estudiante** (`student`): preinscripción a una opción de grado en 4 pasos.
+- **Coordinación** (`admin`): panel de indicadores y bandeja de solicitudes (avales, docente asesor, cambio de estado, exportar CSV).
+
+### Cuentas de demostración (modo simulado)
+| Rol | Correo | Contraseña |
+|---|---|---|
+| Estudiante | `vruizc12@estudiante.ibero.edu.co` | `Estudiante2026*` |
+| Coordinación | `coord.investigaciones@academico.ibero.edu.co` | `Coordinacion2026*` |
+
+---
+
+## 2. Frontend (ya existe)
+
+**Stack:** Vue 3 (`<script setup>`), Vite 5, Tailwind 3, Pinia, Vue Router 4, Axios, lucide-vue-next.
+
+**Flujo de datos:** Vista → Estado (Pinia) → Servicio → `USE_MOCK_DATA` ? `src/simulados` (memoria) : API vía Axios.
+Cambiar a backend real = poner `VITE_USE_MOCK_DATA=false` en `.env`; las vistas no se tocan.
+
+### Archivos clave
+| Qué | Dónde |
+|---|---|
+| Rutas y protección por rol | `src/rutas/index.js` |
+| Sesión (token en localStorage) | `src/estado/estadoAutenticacion.js`, `src/api/almacenamientoSesion.js` |
+| Cliente HTTP (Bearer, 401 → login, errores 422 estilo Laravel) | `src/api/clienteHttp.js` |
+| Asistente de 4 pasos y validaciones; solicitudes del estudiante (`myRequests`, `activeRequest`) | `src/estado/estadoInscripcion.js` |
+| "Mis solicitudes" del estudiante | `src/vistas/estudiante/VistaMisSolicitudes.vue`, `src/componentes/estudiante/TarjetaSolicitud.vue` |
+| Motor de reglas de requisitos (`>=`, `<=`, `==`, `in`) | `src/utilidades/requisitos.js` |
+| Estados y etiquetas | `src/utilidades/estados.js` |
+| Datos de la convocatoria (fechas, contacto) | `src/utilidades/institucion.js` |
+| Servicios (único punto que cambia al integrar backend) | `src/servicios/*.js` |
+| Datos simulados (forma que debe imitar el backend) | `src/simulados/*.json`, `src/simulados/baseDatos.js` |
+
+### Asistente del estudiante
+1. **Modalidad** — filtradas por nivel y facultad (6 modalidades).
+2. **Requisitos** — se evalúan contra el perfil; un obligatorio que no cumple bloquea. Avales = "por validar".
+3. **Datos** — campos y documentos dinámicos según la modalidad.
+4. **Confirmación** — aceptar reglamento (Res. 617/2024) y tratamiento de datos → radicado `OG-2026-XXXX`. Una sola opción de grado activa (art. 25).
+
+Si el estudiante ya tiene una solicitud vigente (`pendiente`, `en_revision`, `aprobada` = `ACTIVE_STATUSES`), en lugar
+del asistente ve su estado. Si la última fue devuelta o rechazada, ve el comentario de la coordinación encima del asistente.
+
+### Mis solicitudes (`/estudiante/mis-solicitudes`)
+Estado con explicación para el estudiante (`STUDENT_STATUS_GUIDE` en `src/utilidades/estados.js`), etapas
+Preinscrita → En validación → Aprobada, avales, docente asesor, datos, requisitos, soportes (sin descarga) e historial.
+Se refresca al entrar a la página y con el botón "Actualizar". El menú del estudiante ahora también se ve en móvil.
+
+### Estados de una solicitud
+`pendiente` (Preinscrita) → `en_revision` (En validación) → `aprobada` | `rechazada` | `devuelta`.
+
+### Observaciones del frontend
+- El archivo `.env` está subido al repositorio (hoy solo tiene valores de desarrollo, nada secreto). No subir secretos ahí.
+- `npm audit`: 2 vulnerabilidades (1 moderada, 1 alta) sin resolver; no se usó `--force`.
+- `lucide-vue-next` está obsoleto (reemplazo: `@lucide/vue`); funciona por ahora.
+- El panel y la exportación CSV se calculan en el navegador con la lista completa.
+
+---
+
+## 3. Backend (carpeta `backend/`) — fases 1 y 2 terminadas
+
+### Estado actual (2026-12-03)
+El backend cubre **todo el contrato del frontend**. En este PC el frontend ya usa el backend real (`.env.local`).
+
+**Fase 2 — escritura (hecha):**
+- `POST /estudiantes/me/inscripciones` (multipart). Servicio `app/Services/InscriptionSubmission.php`. Reglas en orden:
+  fecha límite (`INSCRIPTION_DEADLINE`, vacío = sin límite) → modalidad disponible por nivel/facultad (422) →
+  una sola solicitud activa (409) → requisitos obligatorios automáticos (422, `RequirementEvaluator`) →
+  validación de campos y soportes según la definición de la modalidad (`StoreInscriptionRequest`) →
+  cupos con bloqueo de fila (409) → radicado por secuencia → copia del perfil, campos, soportes, requisitos, historial.
+  Registra `terms_accepted_at`, `data_policy_accepted_at`, `submitted_ip`. Límite: 5 envíos/min por usuario.
+  Soportes en `storage/app/private/solicitudes/{radicado}/` con nombre generado por el servidor; si falla, se borran.
+- `PATCH /coordinacion/solicitudes/{id}/validacion` (servicio `CoordinationWorkflow`): avales, docente (por nombre o id),
+  asignatura (lista de `config/convocatoria.php`), NRC (solo dígitos). Sincroniza `REQ-AVAL-*`. Historial con el detalle
+  de lo cambiado. 409 si está rechazada; si está aprobada debe seguir con avales aprobados y docente.
+- `PATCH /coordinacion/solicitudes/{id}/estado`: transiciones de `RequestStatus`; aprobar exige ambos avales + docente;
+  devolver/rechazar exige comentario ≥ 10 caracteres; al aprobar, documentos → validado y requisitos pendientes → cumple.
+  Cupos: una solicitud ocupa cupo mientras está activa; al pasar a devuelta/rechazada lo libera.
+- `GET /coordinacion/solicitudes/{id}/documentos/{docId}`: descarga (el documento debe ser de esa solicitud).
+  Las solicitudes de prueba no tienen archivo → 404 con mensaje claro.
+- Mensajes de validación en español: `backend/lang/es.json` y `backend/lang/es/validation.php`.
+- **46 pruebas / 546 comprobaciones en verde** + prueba de punta a punta contra el servidor real (13 comprobaciones)
+  + flujo completo probado a mano en el navegador (2026-12-03).
+- Sin ruta `login` (es solo API): `bootstrap/app.php` usa `redirectGuestsTo(null)` en `api/*` para que una petición
+  sin token y sin `Accept: application/json` reciba 401 y no 500.
+
+**Cambios en el frontend (fase 2):**
+- `src/estado/estadoInscripcion.js` y `src/servicios/servicioEstudiante.js`: envían `accept_terms` y `accept_data_policy`.
+- `src/servicios/servicioCoordinacion.js`: `canDownload()` y `downloadDocument()`.
+- `src/componentes/coordinacion/PanelDetalleSolicitud.vue`: el botón de descarga ya funciona (desactivado en modo simulado
+  y para documentos de prueba sin archivo).
+
+**Fase 1 — estructura, login y lectura (hecha):**
+- Laravel **13.45** en `backend/`, conectado a PostgreSQL (`sia_og`; pruebas en `sia_og_test`).
+- Migraciones, modelos, enums, seeders (cargan `backend/database/seeders/data/*.json`, copia de `src/simulados`).
+- Sanctum (token Bearer, expira en 480 min), middleware `role:`, límite de 5 intentos de login/min.
+- CORS limitado a `CORS_ALLOWED_ORIGINS` (.env). Zona horaria `America/Bogota`. Errores 401/403/404 en español.
+- Endpoints funcionando: `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`, `GET /modalidades`, `GET /requisitos`,
+  `GET /estudiantes/me/perfil`, `GET /estudiantes/me/inscripciones`, `GET /coordinacion/solicitudes` (+ filtros y búsqueda),
+  `GET /coordinacion/solicitudes/{id}`, `GET /coordinacion/docentes`.
+- 19 pruebas (403 comprobaciones) en verde: incluyen que las respuestas sean **idénticas a los JSON simulados**.
+
+
+### Estructura del backend
+| Qué | Dónde |
+|---|---|
+| Rutas | `backend/routes/api.php` |
+| Controladores | `backend/app/Http/Controllers/Api/` (`AuthController`, `CatalogController`, `Student/ProfileController`, `Coordination/InscriptionRequestController`, `Coordination/AdvisorController`) |
+| Traducción a camelCase (contrato del frontend) | `backend/app/Http/Resources/` |
+| Estados y transiciones permitidas | `backend/app/Enums/RequestStatus.php` (también `EndorsementStatus`, `UserRole`) |
+| Modelos | `backend/app/Models/` |
+| Middleware de roles | `backend/app/Http/Middleware/EnsureUserHasRole.php` (alias `role` en `bootstrap/app.php`) |
+| Límites de login y de radicación; arreglo de TEMP en Windows | `backend/app/Providers/AppServiceProvider.php` |
+| Lógica de radicar | `backend/app/Services/InscriptionSubmission.php` + `app/Http/Requests/StoreInscriptionRequest.php` |
+| Lógica de coordinación | `backend/app/Services/CoordinationWorkflow.php` |
+| Motor de requisitos (copia del de JS) | `backend/app/Services/RequirementEvaluator.php` |
+| Datos de la convocatoria (fecha límite, asignaturas, prefijos) | `backend/config/convocatoria.php` |
+| Traducciones | `backend/lang/` |
+| Tablas | `backend/database/migrations/2026_12_04_100*` |
+| Datos de prueba | `backend/database/seeders/` |
+| Pruebas | `backend/tests/Feature/` (`AuthTest`, `ApiContractTest`, `InscriptionSubmissionTest`, `CoordinationWorkflowTest`) |
+
+### Decisiones de diseño tomadas al implementar
+- Tabla de solicitudes: **`inscription_requests`** (modelo `InscriptionRequest`; "Request" choca con una clase de Laravel).
+  Hijas: `inscription_request_fields`, `_documents`, `_requirements`, `_history`.
+- Claves primarias de texto = ids del frontend (`MOD-PP`, `REQ-…`, `EST-001`, `DOC-01`, `SOL-2026-0158`).
+- La solicitud guarda **copia de los datos del estudiante** al radicar (registro histórico; las solicitudes de prueba
+  son de estudiantes que no están en el catálogo → `student_id` nulo).
+- En la BD: `CHECK` de estados y avales; **índice único parcial** = una sola solicitud activa por `student_code` (art. 25);
+  secuencia `inscription_request_number_seq` para el radicado (el seeder la deja en 158 → próximo `OG-2026-0159`).
+- El docente se guarda como `advisor_id`, pero la API lo devuelve como **nombre** (el frontend trabaja con nombres).
+  El frontend permite elegir docentes de otra facultad si la suya no tiene: no se restringe por facultad.
+- `slots_taken` es un contador en `modalities` que se actualiza con bloqueo de fila (ocupa al radicar, libera al
+  devolver/rechazar). Los valores iniciales (Monitoría 9/12, Pasantía 6/6) vienen del JSON y no salen de contar solicitudes.
+- La secuencia del radicado **no se deshace** si un envío falla después de tomar número: puede haber saltos en la
+  numeración (normal en PostgreSQL; poco probable porque todas las validaciones van antes). En las pruebas se reinicia
+  con `resetRadicadoSequence()` (`tests/TestCase.php`).
+- Fecha límite: la convocatoria 2026-20 cerró el 2026-08-14. En desarrollo `INSCRIPTION_DEADLINE` está vacío para poder
+  probar; en producción se pone la fecha de la convocatoria vigente.
+- La devolución ("Requiere ajustes") deja la solicitud inactiva: el estudiante radica una nueva (el frontend no tiene
+  flujo de corrección). La transición `devuelta → pendiente` existe en el backend, pero la interfaz no la usa.
+- Documentos: la API añade `id` y `downloadable` a cada documento (claves extra que el frontend ignora).
+- Lista de coordinación sin paginar (el frontend espera la lista completa). Pendiente si crece.
+- La plantilla de Laravel traía `CLAUDE.md`/`AGENTS.md` genéricos (pedían instalar Laravel Boost): se reemplazó
+  `backend/CLAUDE.md` por uno propio y se borró `AGENTS.md`. Boost no se instaló.
+
+### Stack decidido
+- **PHP 8.3+ (local: 8.5) + Laravel 13 + PostgreSQL 17**
+- Sanctum (tokens Bearer, `VITE_API_WITH_CREDENTIALS=false`), API Resources, Flysystem (local → S3 compatible en la nube), Mail + colas, PHPUnit (viene con Laravel 13; Pest no se instaló), Laravel Pint.
+- Opcionales: maatwebsite/excel (exportar), Scribe (documentación de la API).
+- **No** usar paquete de roles: solo dos roles → columna `role` + middleware.
+- Ubicación prevista: carpeta `backend/` dentro del repositorio.
+
+### Regla de oro
+Las respuestas deben usar **los mismos nombres de campo que `src/simulados/*.json`** (camelCase: `studentName`, `academicEndorsement`, `submittedAt`…).
+
+### Tablas propuestas
+`users`, `students`, `modalities` (fields/documents en `jsonb`), `requirements` (rule en `jsonb`), `modality_requirement`, `advisors`, `requests`, `request_fields`, `request_documents`, `request_requirements`, `request_history`.
+
+### Endpoints y reglas
+| Endpoint | Reglas principales |
+|---|---|
+| `POST /auth/login`, `POST /auth/logout`, `GET /auth/me` | Sanctum; 422 con `errors.email`; límite de intentos |
+| `GET /estudiantes/me/perfil` | Siempre el estudiante de la sesión, nunca por id |
+| `GET /modalidades`, `GET /requisitos` | Catálogos; el backend también filtra por nivel/facultad |
+| `POST /estudiantes/me/inscripciones` (multipart) | Transacción: fecha límite, una sola opción (409), reevaluar requisitos (422), validar campos según JSON de la modalidad, PDF ≤ 10 MB en disco privado, cupos con bloqueo, radicado con secuencia, historial, correo en cola |
+| `GET /estudiantes/me/inscripciones` | Historial del estudiante |
+| `GET /coordinacion/solicitudes` (+ `/{id}`) | Filtros en servidor (`ILIKE` para búsqueda), paginar |
+| `GET /coordinacion/solicitudes/{id}/documentos/{doc}` | **Nuevo**, no está en el contrato del frontend: descarga autorizada de adjuntos |
+| `PATCH /coordinacion/solicitudes/{id}/validacion` | Avales, docente de la misma facultad, sincroniza `REQ-AVAL-*`, historial |
+| `PATCH /coordinacion/solicitudes/{id}/estado` | Transiciones permitidas; aprobar exige avales aprobados + docente; devolver/rechazar exige comentario; correo |
+| `GET /coordinacion/docentes` | Por facultad |
+| `GET /coordinacion/indicadores` | **Opcional/futuro**: conteos en SQL |
+
+Transiciones: `pendiente → en_revision | devuelta | rechazada`; `en_revision → aprobada | devuelta | rechazada`; `devuelta → pendiente`.
+
+### Orden de trabajo
+1. Proyecto Laravel + migraciones + seeders desde `src/simulados`.
+2. Login y roles (Sanctum).
+3. Catálogos y perfil.
+4. Radicar preinscripción.
+5. Bandeja, validación, cambio de estado.
+6. Correos, indicadores, exportación.
+
+### Pregunta abierta
+- ¿De dónde salen avance académico, promedio y estado del curso de investigación? Inicialmente: importar desde Excel (`php artisan import:students`); luego, integración con el sistema académico si es posible.
+
+---
+
+## 4. Alojamiento (decisiones)
+
+- **Frontend → Vercel** (gratis). Requiere `vercel.json` con rewrite a `/index.html` (rutas con history mode) y variables `VITE_*` en el panel de Vercel.
+- **Backend → NO en Vercel** (sin PHP oficial, disco efímero, sin colas).
+- **Desarrollo:** local (gratis).
+- **Demostración, sin gastar:**
+  - Opción A (preferida): GitHub Student Developer Pack → crédito DigitalOcean (≈200 USD / 1 año) → un VPS con Laravel + PostgreSQL + archivos en disco. Requiere instalar y mantener el servidor (Nginx, PHP-FPM, HTTPS con Let's Encrypt, firewall, backups). Se puede preparar un script `deploy/instalar.sh`.
+  - Opción B: Render gratis (Docker; se duerme a los 15 min; sin disco persistente; SMTP bloqueado) + PostgreSQL gratis externo (no la de Render: expira a los 30 días) + almacenamiento externo (p. ej. Supabase Storage).
+- **Producción:** preguntar a TI de la universidad; hay datos personales (Ley 1581 de 2012).
+
+---
+
+## 5. Entorno local (este computador, Windows 11)
+
+| Herramienta | Versión | Notas |
+|---|---|---|
+| Node.js | 26.12.1 | |
+| Laravel Herd | 2.2.0 | `C:\Program Files\Herd`; binarios en `C:\Users\HP\.config\herd\bin` |
+| PHP | 8.5.13 | Vía Herd; extensiones `pdo_pgsql`, `pgsql`, `mbstring`, `intl`, `zip`… activas |
+| Composer | 2.11.2 | Vía Herd |
+| Laravel Installer | 5.33.0 | Vía Herd |
+| PostgreSQL | 17.12 | Servicio `postgresql-x64-17` (arranque automático), `127.0.0.1:5432`, usuario `postgres` |
+| pgAdmin 4 | — | Incluido con PostgreSQL |
+
+- Bases de datos: **`sia_og`** (desarrollo) y **`sia_og_test`** (pruebas, la usa `phpunit.xml`).
+- **Contraseña de PostgreSQL:** en `credenciales.local` (ignorado por git). Nunca escribirla en este archivo.
+- `C:\Program Files\PostgreSQL\17\bin` y la carpeta de Herd están en el PATH del usuario.
+
+### Cómo arrancar el frontend
+```bash
+cd C:\Users\HP\Sistema-Integrado-de-Opciones-de-Grado
+npm run dev            # solo este PC: http://localhost:5173
+npm run dev -- --host  # también el teléfono en la misma Wi-Fi
+```
+- Desde el teléfono: `http://<IP-del-PC>:5173` (el 2026-12-03 fue `http://192.168.100.85:5173`).
+- No usar `192.168.56.1`: es el adaptador de VirtualBox.
+- La red Wi-Fi está como "Pública" en Windows y el firewall permite Node.js.
+
+### Cómo arrancar el backend
+En PowerShell (si `php` no se reconoce, primero: `$env:Path = "C:\Users\HP\.config\herd\bin;" + $env:Path`):
+```powershell
+cd C:\Users\HP\Sistema-Integrado-de-Opciones-de-Grado\backend
+php artisan migrate:fresh --seed   # reconstruye la BD con los datos de prueba
+php artisan serve                  # API en http://localhost:8000/api
+php artisan test                   # pruebas
+php vendor\bin\pint                # formatear código
+```
+- `backend/.env` (ignorado por git) tiene la contraseña de PostgreSQL y `CORS_ALLOWED_ORIGINS`
+  (`localhost:5173`, `127.0.0.1:5173`, `192.168.100.85:5173`). `backend/.env.example` es la plantilla sin secretos.
+- Para que el teléfono use la API habría que arrancarla con `php artisan serve --host=0.0.0.0` y apuntar
+  `VITE_API_BASE_URL` a la IP del PC.
+
+### Frontend conectado al backend real (solo en este PC)
+- `.env.local` en la raíz (ignorado por git, tiene prioridad sobre `.env`): `VITE_USE_MOCK_DATA=false`,
+  `VITE_API_BASE_URL=http://localhost:8000/api`. Para volver al modo simulado: borrar `.env.local`.
+- Con `.env.local` activo hay que tener **los dos servidores** corriendo: `php artisan serve` (backend) y `npm run dev` (frontend).
+- **Ojo con el puerto:** si ya hay un Vite viejo en 5173, `npm run dev` se pasa en silencio al 5174 (que no está en CORS)
+  y en el navegador se sigue usando el viejo (que puede estar en modo simulado si arrancó antes de crear `.env.local`).
+  Arrancar con `npm run dev -- --strictPort` para que falle en vez de cambiar de puerto, y cerrar el Vite viejo.
+- Para empezar de cero: `php artisan migrate:fresh --seed` y borrar `backend/storage/app/private/solicitudes/`.
+
+### Ajustes del PHP de Herd (este PC)
+- `C:\Users\HP\.config\herd\bin\php85\php.ini`: `upload_max_filesize = 20M` y `post_max_size = 25M` (antes 2M y 8M,
+  insuficiente para soportes de 10 MB). Copia del original: `php.ini.bak-sia-og`.
+  **Una actualización de Herd podría restaurar los valores**; si vuelven a fallar las subidas grandes, revisar esto
+  (también se puede cambiar desde Herd → PHP → tamaño máximo de subida).
+- En producción, el servidor debe tener límites equivalentes (PHP y Nginx `client_max_body_size`).
+
+---
+
+## 6. Registro de cambios
+
+### 2026-12-03
+- Clonado el repositorio en `C:\Users\HP\Sistema-Integrado-de-Opciones-de-Grado`.
+- `npm install` (135 paquetes). Frontend probado en `http://localhost:5173` y luego con `--host` para el teléfono.
+- Análisis del frontend y propuesta de backend (secciones 2 y 3).
+- Decisiones de alojamiento (sección 4) y de stack: PHP + Laravel + PostgreSQL.
+- Instalados Laravel Herd 2.2.0 (descarga oficial, firma verificada; el paquete de winget tenía hash desactualizado) y PostgreSQL 17.12 con pgAdmin (winget).
+- Creada la base de datos `sia_og`.
+- Creados `BITACORA.md`, `CLAUDE.md` y `credenciales.local`.
+- **Backend fase 1:** proyecto Laravel 13 en `backend/` con PostgreSQL, tablas, seeders, Sanctum, roles, CORS,
+  endpoints de login y de lectura, 19 pruebas en verde. Probado también con el servidor real (CORS, login, roles, 401).
+- Creada la base `sia_og_test` para las pruebas.
+- **Backend fase 2:** radicar, validación, cambio de estado y descarga de soportes, con todas sus reglas.
+  Migración de consentimiento (`terms_accepted_at`, `data_policy_accepted_at`, `submitted_ip`). Traducciones al español.
+  44 pruebas en verde + prueba de punta a punta contra el servidor real.
+- Error encontrado con la prueba real y corregido: en Windows `php artisan serve` no pasa `TEMP`/`TMP` y PHP no podía
+  guardar los archivos subidos ("unable to create a temporary file"). Arreglado en `AppServiceProvider`.
+- Subidos los límites de subida del PHP de Herd (20 MB por archivo, 25 MB por envío).
+- Frontend: envío del consentimiento y descarga de soportes desde el panel de coordinación.
+- Creado `.env.local` para que el frontend de este PC use el backend real.
+- Commits en la rama `feature/backend-laravel` (backend, cambios del frontend, documentación), subidos a GitHub.
+  `Main` sigue sin estos cambios.
+- Abierto el pull request `feature/backend-laravel` → `Main` ("Backend Laravel 13 + PostgreSQL e integración con el frontend").
+- **Prueba manual del flujo completo en el navegador, con el backend real: OK.** Estudiante radicó Monitoría con PDF →
+  `OG-2026-0159` (campos, soporte, requisitos, cupo 9→10, historial correctos). Coordinación descargó el PDF (idéntico
+  al original), aprobó avales, asignó docente, pasó a "En validación" y a "Aprobada" → documento validado, requisitos en
+  "cumple", historial con los 4 eventos.
+- Corregido: petición sin token y sin `Accept: application/json` daba 500 ("Route [login] not defined"); ahora 401.
+  Nueva prueba en `AuthTest` (45 pruebas en verde).
+- Problema encontrado: había un Vite viejo en el puerto 5173 y el nuevo se fue al 5174; la primera radicación se hizo en
+  el viejo y no llegó al backend. Se cerraron ambos y se arrancó uno con `--strictPort` (ver sección 5).
+
+### 2026-12-04
+- **Frontend: el estudiante ve el estado de su solicitud.** Nueva página "Mis solicitudes"; la inscripción muestra la
+  solicitud vigente en lugar del asistente (antes el estudiante llenaba los 4 pasos y recibía un 409 al final) y el
+  motivo de la última devolución/rechazo. Enlace en el menú (también en móvil). Revisado en el navegador: OK.
+- Backend: prueba de `GET /estudiantes/me/inscripciones` (solo ve las suyas y los cambios de coordinación). 46 pruebas.
+- **Decisión: el objetivo inmediato es una demostración** (no uso real todavía). Plan en "Pendientes".
+
+---
+
+## 7. Pendientes
+- [x] Crear el proyecto Laravel en `backend/` (fase 1).
+- [x] **Backend fase 2:** radicar preinscripción con todas sus reglas y pruebas.
+- [x] **Backend fase 2:** validación (avales/docente), cambio de estado con transiciones, descarga de documentos.
+- [x] Conectar el frontend al backend real en este PC (`.env.local`).
+- [x] Mensajes de validación en español (reglas usadas por el proyecto).
+- [x] Probar el flujo completo en el navegador (estudiante radica → coordinación valida y aprueba).
+- [x] Que el estudiante vea el estado de su solicitud en el frontend ("Mis solicitudes").
+- [x] Commit de `backend/`, `BITACORA.md`, `CLAUDE.md` y los cambios del frontend (rama `feature/backend-laravel`, subida a GitHub).
+- [x] Abrir pull request de `feature/backend-laravel` → `Main` (creado desde la web; `gh` no está instalado en este PC).
+
+### Para la demostración (objetivo actual), en este orden
+- [ ] Revisar y fusionar el pull request en `Main`.
+- [ ] Convocatoria desde una sola fuente: hoy el frontend muestra "Fecha máxima: 14 de agosto de 2026" (ya vencida),
+      escrita a mano en `src/utilidades/institucion.js`. Endpoint `/convocatoria` en el backend (`config/convocatoria.php`).
+- [ ] Correos (confirmación de radicado, cambios de estado) con colas. La pantalla de éxito ya promete un correo.
+- [ ] Detalles visibles: campana de notificaciones con punto rojo falso; docentes "Docente asesor FCE 1" → nombres verosímiles.
+- [ ] Publicar: frontend en Vercel (`vercel.json`) + backend con PostgreSQL (DigitalOcean con el GitHub Student
+      Developer Pack, o Render). Producción: `APP_DEBUG=false`, HTTPS, CORS con el dominio de Vercel, límites de subida, backups.
+- [ ] Revisar si se puede usar el GitHub Student Developer Pack.
+
+### Para uso real (después de la demostración)
+- [ ] Cuentas reales: hoy solo existen las 2 de prueba; no hay creación de usuarios ni "olvidé mi contraseña".
+      Opciones: importar desde Excel + recuperación por correo, o ingreso con la cuenta institucional (preguntar a TI).
+- [ ] Importación de perfiles académicos reales (`php artisan import:students`), cupos y catálogo de docentes reales.
+- [ ] Preguntar a TI de la universidad dónde debe alojarse en producción; Ley 1581 (aviso de privacidad, retención de soportes).
+- [ ] Indicadores en SQL (`GET /coordinacion/indicadores`) y paginación de la bandeja, si el volumen crece.
+- [ ] Revisar las 2 vulnerabilidades de `npm audit`; cambiar `lucide-vue-next` por `@lucide/vue`.
