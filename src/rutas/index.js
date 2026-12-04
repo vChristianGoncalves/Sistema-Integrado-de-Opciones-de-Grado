@@ -30,6 +30,12 @@ const routes = [
         component: () => import('@/vistas/estudiante/VistaInscripcion.vue'),
         meta: { title: 'Inscripción a opción de grado' },
       },
+      {
+        path: 'mis-solicitudes',
+        name: 'student-requests',
+        component: () => import('@/vistas/estudiante/VistaMisSolicitudes.vue'),
+        meta: { title: 'Mis solicitudes' },
+      },
     ],
   },
 

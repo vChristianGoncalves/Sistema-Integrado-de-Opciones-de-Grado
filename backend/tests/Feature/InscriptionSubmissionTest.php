@@ -106,6 +106,36 @@ class InscriptionSubmissionTest extends TestCase
         $this->assertSame('Proyecto particular', $list[0]['modalityName']);
     }
 
+    /** "Mis solicitudes" del frontend: el estudiante ve solo las suyas, con el estado y los comentarios de coordinación. */
+    public function test_student_sees_own_requests_and_coordination_updates(): void
+    {
+        $student = User::where('role', 'student')->firstOrFail();
+        $this->submit($this->validPayload())->assertCreated();
+
+        $this->getJson(self::URL)
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.radicado', 'OG-2026-0159')
+            ->assertJsonPath('data.0.status', 'pendiente')
+            ->assertJsonPath('data.0.history.0.action', 'Preinscripción radicada');
+
+        // Otro estudiante no la ve.
+        Sanctum::actingAs($this->createStudentUser('EST-002', '100200300'));
+        $this->getJson(self::URL)->assertOk()->assertExactJson(['data' => []]);
+
+        // La coordinación la devuelve con un comentario: el estudiante lo ve.
+        Sanctum::actingAs(User::where('role', 'admin')->firstOrFail());
+        $this->patchJson('/api/coordinacion/solicitudes/SOL-2026-0159/estado', [
+            'status' => 'devuelta',
+            'comment' => 'Adjunta la ficha de resumen del proyecto.',
+        ])->assertOk();
+
+        Sanctum::actingAs($student);
+        $this->getJson(self::URL)
+            ->assertJsonPath('data.0.status', 'devuelta')
+            ->assertJsonPath('data.0.history.1.comment', 'Adjunta la ficha de resumen del proyecto.');
+    }
+
     public function test_consecutive_numbers(): void
     {
         $this->submit($this->validPayload())->assertJsonPath('data.radicado', 'OG-2026-0159');
