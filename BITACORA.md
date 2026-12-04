@@ -39,7 +39,8 @@ Cambiar a backend real = poner `VITE_USE_MOCK_DATA=false` en `.env`; las vistas 
 | Rutas y protección por rol | `src/rutas/index.js` |
 | Sesión (token en localStorage) | `src/estado/estadoAutenticacion.js`, `src/api/almacenamientoSesion.js` |
 | Cliente HTTP (Bearer, 401 → login, errores 422 estilo Laravel) | `src/api/clienteHttp.js` |
-| Asistente de 4 pasos y validaciones | `src/estado/estadoInscripcion.js` |
+| Asistente de 4 pasos y validaciones; solicitudes del estudiante (`myRequests`, `activeRequest`) | `src/estado/estadoInscripcion.js` |
+| "Mis solicitudes" del estudiante | `src/vistas/estudiante/VistaMisSolicitudes.vue`, `src/componentes/estudiante/TarjetaSolicitud.vue` |
 | Motor de reglas de requisitos (`>=`, `<=`, `==`, `in`) | `src/utilidades/requisitos.js` |
 | Estados y etiquetas | `src/utilidades/estados.js` |
 | Datos de la convocatoria (fechas, contacto) | `src/utilidades/institucion.js` |
@@ -51,6 +52,14 @@ Cambiar a backend real = poner `VITE_USE_MOCK_DATA=false` en `.env`; las vistas 
 2. **Requisitos** — se evalúan contra el perfil; un obligatorio que no cumple bloquea. Avales = "por validar".
 3. **Datos** — campos y documentos dinámicos según la modalidad.
 4. **Confirmación** — aceptar reglamento (Res. 617/2024) y tratamiento de datos → radicado `OG-2026-XXXX`. Una sola opción de grado activa (art. 25).
+
+Si el estudiante ya tiene una solicitud vigente (`pendiente`, `en_revision`, `aprobada` = `ACTIVE_STATUSES`), en lugar
+del asistente ve su estado. Si la última fue devuelta o rechazada, ve el comentario de la coordinación encima del asistente.
+
+### Mis solicitudes (`/estudiante/mis-solicitudes`)
+Estado con explicación para el estudiante (`STUDENT_STATUS_GUIDE` en `src/utilidades/estados.js`), etapas
+Preinscrita → En validación → Aprobada, avales, docente asesor, datos, requisitos, soportes (sin descarga) e historial.
+Se refresca al entrar a la página y con el botón "Actualizar". El menú del estudiante ahora también se ve en móvil.
 
 ### Estados de una solicitud
 `pendiente` (Preinscrita) → `en_revision` (En validación) → `aprobada` | `rechazada` | `devuelta`.
@@ -85,7 +94,7 @@ El backend cubre **todo el contrato del frontend**. En este PC el frontend ya us
 - `GET /coordinacion/solicitudes/{id}/documentos/{docId}`: descarga (el documento debe ser de esa solicitud).
   Las solicitudes de prueba no tienen archivo → 404 con mensaje claro.
 - Mensajes de validación en español: `backend/lang/es.json` y `backend/lang/es/validation.php`.
-- **45 pruebas / 535 comprobaciones en verde** + prueba de punta a punta contra el servidor real (13 comprobaciones)
+- **46 pruebas / 546 comprobaciones en verde** + prueba de punta a punta contra el servidor real (13 comprobaciones)
   + flujo completo probado a mano en el navegador (2026-12-03).
 - Sin ruta `login` (es solo API): `bootstrap/app.php` usa `redirectGuestsTo(null)` en `api/*` para que una petición
   sin token y sin `Accept: application/json` reciba 401 y no 500.
@@ -296,6 +305,13 @@ php vendor\bin\pint                # formatear código
 - Problema encontrado: había un Vite viejo en el puerto 5173 y el nuevo se fue al 5174; la primera radicación se hizo en
   el viejo y no llegó al backend. Se cerraron ambos y se arrancó uno con `--strictPort` (ver sección 5).
 
+### 2026-12-04
+- **Frontend: el estudiante ve el estado de su solicitud.** Nueva página "Mis solicitudes"; la inscripción muestra la
+  solicitud vigente en lugar del asistente (antes el estudiante llenaba los 4 pasos y recibía un 409 al final) y el
+  motivo de la última devolución/rechazo. Enlace en el menú (también en móvil). Revisado en el navegador: OK.
+- Backend: prueba de `GET /estudiantes/me/inscripciones` (solo ve las suyas y los cambios de coordinación). 46 pruebas.
+- **Decisión: el objetivo inmediato es una demostración** (no uso real todavía). Plan en "Pendientes".
+
 ---
 
 ## 7. Pendientes
@@ -305,15 +321,24 @@ php vendor\bin\pint                # formatear código
 - [x] Conectar el frontend al backend real en este PC (`.env.local`).
 - [x] Mensajes de validación en español (reglas usadas por el proyecto).
 - [x] Probar el flujo completo en el navegador (estudiante radica → coordinación valida y aprueba).
-- [ ] Correos (confirmación de radicado, cambios de estado) con colas.
-- [ ] Que el estudiante vea el estado de su solicitud en el frontend (el endpoint `GET /estudiantes/me/inscripciones`
-      ya existe; el frontend no lo usa).
-- [ ] Indicadores en SQL (`GET /coordinacion/indicadores`) y paginación de la bandeja, si el volumen crece.
-- [ ] Importación de perfiles académicos reales (`php artisan import:students`).
+- [x] Que el estudiante vea el estado de su solicitud en el frontend ("Mis solicitudes").
 - [x] Commit de `backend/`, `BITACORA.md`, `CLAUDE.md` y los cambios del frontend (rama `feature/backend-laravel`, subida a GitHub).
 - [x] Abrir pull request de `feature/backend-laravel` → `Main` (creado desde la web; `gh` no está instalado en este PC).
-- [ ] Revisar y fusionar ese pull request en `Main`.
-- [ ] Preguntar a TI de la universidad dónde debe alojarse en producción.
+
+### Para la demostración (objetivo actual), en este orden
+- [ ] Revisar y fusionar el pull request en `Main`.
+- [ ] Convocatoria desde una sola fuente: hoy el frontend muestra "Fecha máxima: 14 de agosto de 2026" (ya vencida),
+      escrita a mano en `src/utilidades/institucion.js`. Endpoint `/convocatoria` en el backend (`config/convocatoria.php`).
+- [ ] Correos (confirmación de radicado, cambios de estado) con colas. La pantalla de éxito ya promete un correo.
+- [ ] Detalles visibles: campana de notificaciones con punto rojo falso; docentes "Docente asesor FCE 1" → nombres verosímiles.
+- [ ] Publicar: frontend en Vercel (`vercel.json`) + backend con PostgreSQL (DigitalOcean con el GitHub Student
+      Developer Pack, o Render). Producción: `APP_DEBUG=false`, HTTPS, CORS con el dominio de Vercel, límites de subida, backups.
 - [ ] Revisar si se puede usar el GitHub Student Developer Pack.
-- [ ] Añadir `vercel.json` cuando se publique el frontend.
-- [ ] Revisar las 2 vulnerabilidades de `npm audit`.
+
+### Para uso real (después de la demostración)
+- [ ] Cuentas reales: hoy solo existen las 2 de prueba; no hay creación de usuarios ni "olvidé mi contraseña".
+      Opciones: importar desde Excel + recuperación por correo, o ingreso con la cuenta institucional (preguntar a TI).
+- [ ] Importación de perfiles académicos reales (`php artisan import:students`), cupos y catálogo de docentes reales.
+- [ ] Preguntar a TI de la universidad dónde debe alojarse en producción; Ley 1581 (aviso de privacidad, retención de soportes).
+- [ ] Indicadores en SQL (`GET /coordinacion/indicadores`) y paginación de la bandeja, si el volumen crece.
+- [ ] Revisar las 2 vulnerabilidades de `npm audit`; cambiar `lucide-vue-next` por `@lucide/vue`.
