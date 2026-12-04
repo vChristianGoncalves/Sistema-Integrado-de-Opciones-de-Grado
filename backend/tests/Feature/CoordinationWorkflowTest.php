@@ -52,7 +52,7 @@ class CoordinationWorkflowTest extends TestCase
         $response = $this->saveValidation('SOL-2026-0158', [
             'academic_endorsement' => 'aprobado',
             'financial_endorsement' => 'no_aprobado',
-            'advisor' => 'Docente asesor FCE 1',
+            'advisor' => 'Andrea Carolina Salazar Peña',
             'course' => 'Trabajo de Grado I',
             'nrc' => '20145',
         ]);
@@ -60,7 +60,7 @@ class CoordinationWorkflowTest extends TestCase
         $response->assertOk()
             ->assertJsonPath('data.academicEndorsement', 'aprobado')
             ->assertJsonPath('data.financialEndorsement', 'no_aprobado')
-            ->assertJsonPath('data.advisor', 'Docente asesor FCE 1')
+            ->assertJsonPath('data.advisor', 'Andrea Carolina Salazar Peña')
             ->assertJsonPath('data.course', 'Trabajo de Grado I')
             ->assertJsonPath('data.nrc', '20145');
 
@@ -71,7 +71,7 @@ class CoordinationWorkflowTest extends TestCase
         $last = collect($response->json('data.history'))->last();
         $this->assertSame('Validación y asignación actualizadas', $last['action']);
         $this->assertSame('Coordinación de Investigación y Creación', $last['by']);
-        $this->assertStringContainsString('Docente asesor: Docente asesor FCE 1', $last['comment']);
+        $this->assertStringContainsString('Docente asesor: Andrea Carolina Salazar Peña', $last['comment']);
     }
 
     public function test_validation_without_changes_does_not_add_history(): void
@@ -110,9 +110,9 @@ class CoordinationWorkflowTest extends TestCase
 
         // Cambiar el docente manteniendo los avales sí está permitido.
         $this->saveValidation('SOL-2026-0155', [
-            'academic_endorsement' => 'aprobado', 'financial_endorsement' => 'aprobado', 'advisor' => 'Docente asesor FCS 1',
+            'academic_endorsement' => 'aprobado', 'financial_endorsement' => 'aprobado', 'advisor' => 'Paola Andrea Cifuentes Lara',
             'course' => 'Trabajo de Grado I',
-        ])->assertOk()->assertJsonPath('data.advisor', 'Docente asesor FCS 1');
+        ])->assertOk()->assertJsonPath('data.advisor', 'Paola Andrea Cifuentes Lara');
     }
 
     // ---- Estados ----------------------------------------------------------------------
