@@ -85,7 +85,10 @@ El backend cubre **todo el contrato del frontend**. En este PC el frontend ya us
 - `GET /coordinacion/solicitudes/{id}/documentos/{docId}`: descarga (el documento debe ser de esa solicitud).
   Las solicitudes de prueba no tienen archivo → 404 con mensaje claro.
 - Mensajes de validación en español: `backend/lang/es.json` y `backend/lang/es/validation.php`.
-- **44 pruebas / 533 comprobaciones en verde** + prueba de punta a punta contra el servidor real (13 comprobaciones).
+- **45 pruebas / 535 comprobaciones en verde** + prueba de punta a punta contra el servidor real (13 comprobaciones)
+  + flujo completo probado a mano en el navegador (2026-12-03).
+- Sin ruta `login` (es solo API): `bootstrap/app.php` usa `redirectGuestsTo(null)` en `api/*` para que una petición
+  sin token y sin `Accept: application/json` reciba 401 y no 500.
 
 **Cambios en el frontend (fase 2):**
 - `src/estado/estadoInscripcion.js` y `src/servicios/servicioEstudiante.js`: envían `accept_terms` y `accept_data_policy`.
@@ -246,6 +249,9 @@ php vendor\bin\pint                # formatear código
 - `.env.local` en la raíz (ignorado por git, tiene prioridad sobre `.env`): `VITE_USE_MOCK_DATA=false`,
   `VITE_API_BASE_URL=http://localhost:8000/api`. Para volver al modo simulado: borrar `.env.local`.
 - Con `.env.local` activo hay que tener **los dos servidores** corriendo: `php artisan serve` (backend) y `npm run dev` (frontend).
+- **Ojo con el puerto:** si ya hay un Vite viejo en 5173, `npm run dev` se pasa en silencio al 5174 (que no está en CORS)
+  y en el navegador se sigue usando el viejo (que puede estar en modo simulado si arrancó antes de crear `.env.local`).
+  Arrancar con `npm run dev -- --strictPort` para que falle en vez de cambiar de puerto, y cerrar el Vite viejo.
 - Para empezar de cero: `php artisan migrate:fresh --seed` y borrar `backend/storage/app/private/solicitudes/`.
 
 ### Ajustes del PHP de Herd (este PC)
@@ -278,6 +284,17 @@ php vendor\bin\pint                # formatear código
 - Subidos los límites de subida del PHP de Herd (20 MB por archivo, 25 MB por envío).
 - Frontend: envío del consentimiento y descarga de soportes desde el panel de coordinación.
 - Creado `.env.local` para que el frontend de este PC use el backend real.
+- Commits en la rama `feature/backend-laravel` (backend, cambios del frontend, documentación), subidos a GitHub.
+  `Main` sigue sin estos cambios.
+- Abierto el pull request `feature/backend-laravel` → `Main` ("Backend Laravel 13 + PostgreSQL e integración con el frontend").
+- **Prueba manual del flujo completo en el navegador, con el backend real: OK.** Estudiante radicó Monitoría con PDF →
+  `OG-2026-0159` (campos, soporte, requisitos, cupo 9→10, historial correctos). Coordinación descargó el PDF (idéntico
+  al original), aprobó avales, asignó docente, pasó a "En validación" y a "Aprobada" → documento validado, requisitos en
+  "cumple", historial con los 4 eventos.
+- Corregido: petición sin token y sin `Accept: application/json` daba 500 ("Route [login] not defined"); ahora 401.
+  Nueva prueba en `AuthTest` (45 pruebas en verde).
+- Problema encontrado: había un Vite viejo en el puerto 5173 y el nuevo se fue al 5174; la primera radicación se hizo en
+  el viejo y no llegó al backend. Se cerraron ambos y se arrancó uno con `--strictPort` (ver sección 5).
 
 ---
 
@@ -287,13 +304,15 @@ php vendor\bin\pint                # formatear código
 - [x] **Backend fase 2:** validación (avales/docente), cambio de estado con transiciones, descarga de documentos.
 - [x] Conectar el frontend al backend real en este PC (`.env.local`).
 - [x] Mensajes de validación en español (reglas usadas por el proyecto).
-- [ ] Probar el flujo completo en el navegador (estudiante radica → coordinación valida y aprueba).
+- [x] Probar el flujo completo en el navegador (estudiante radica → coordinación valida y aprueba).
 - [ ] Correos (confirmación de radicado, cambios de estado) con colas.
 - [ ] Que el estudiante vea el estado de su solicitud en el frontend (el endpoint `GET /estudiantes/me/inscripciones`
       ya existe; el frontend no lo usa).
 - [ ] Indicadores en SQL (`GET /coordinacion/indicadores`) y paginación de la bandeja, si el volumen crece.
 - [ ] Importación de perfiles académicos reales (`php artisan import:students`).
-- [ ] Commit de `backend/`, `BITACORA.md`, `CLAUDE.md` y los cambios del frontend (aún nada está en git).
+- [x] Commit de `backend/`, `BITACORA.md`, `CLAUDE.md` y los cambios del frontend (rama `feature/backend-laravel`, subida a GitHub).
+- [x] Abrir pull request de `feature/backend-laravel` → `Main` (creado desde la web; `gh` no está instalado en este PC).
+- [ ] Revisar y fusionar ese pull request en `Main`.
 - [ ] Preguntar a TI de la universidad dónde debe alojarse en producción.
 - [ ] Revisar si se puede usar el GitHub Student Developer Pack.
 - [ ] Añadir `vercel.json` cuando se publique el frontend.
