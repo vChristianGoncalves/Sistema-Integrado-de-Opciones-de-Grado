@@ -176,7 +176,8 @@ El backend cubre **todo el contrato del frontend**. En este PC el frontend ya us
   `backend/CLAUDE.md` por uno propio y se borró `AGENTS.md`. Boost no se instaló.
 
 ### Stack decidido
-- **PHP 8.3+ (local: 8.5) + Laravel 13 + PostgreSQL 17**
+- **PHP ≥ 8.4.1 (local: 8.5) + Laravel 13 + PostgreSQL 17**. Aunque `composer.json` dice `^8.3`, el `composer.lock`
+  tiene Symfony 8.2, que exige PHP ≥ 8.4.1: el servidor usa PHP 8.5 (ppa:ondrej/php), no el 8.3 de Ubuntu 24.04.
 - Sanctum (tokens Bearer, `VITE_API_WITH_CREDENTIALS=false`), API Resources, Flysystem (local → S3 compatible en la nube), Mail + colas, PHPUnit (viene con Laravel 13; Pest no se instaló), Laravel Pint.
 - Opcionales: maatwebsite/excel (exportar), Scribe (documentación de la API).
 - **No** usar paquete de roles: solo dos roles → columna `role` + middleware.
@@ -238,7 +239,12 @@ Transiciones: `pendiente → en_revision | devuelta | rechazada`; `en_revision �
     Plan: **una sola máquina virtual Linux B1s** (gratis 12 meses si está en los servicios gratuitos de la cuenta; por
     confirmar) con Nginx + PHP 8.3 + PostgreSQL + `queue:work` (systemd) + PDF en disco + HTTPS con Let's Encrypt
     sobre el nombre DNS de Azure (obligatorio: el frontend en Vercel es HTTPS). Costo esperado: la IP pública
-    (~3–4 USD/mes). Script previsto: `deploy/instalar.sh`.
+    (~3–4 USD/mes). Guía: **`deploy/AZURE.md`**. Scripts: `deploy/instalar.sh` (instala todo; se puede repetir),
+    `deploy/actualizar.sh` (trae lo último de la rama), `deploy/cambiar-frontend.sh` (CORS + FRONTEND_URL).
+    En el servidor: código en `/var/www/sia-og`, cola como servicio `sia-og-queue`, copias diarias en
+    `/var/backups/sia-og`, contraseña de la BD en `/root/sia-og-db.txt` (solo root; nunca en el repositorio).
+    Acceso SSH: usuario `azureuser`, llave privada en este PC: `C:\Users\HP\.ssh\sia_og_azure` (sin frase de paso;
+    la pública se pegó en Azure). `.gitattributes` fuerza LF en `*.sh`.
 - **Reparto (2026-12-04):** el **frontend lo publica un compañero en Vercel** (guía: `deploy/VERCEL.md`; `vercel.json`
   en la raíz) y **el backend en Azure lo configura DaniusFts1**. Intercambio: Vercel → backend
   (`CORS_ALLOWED_ORIGINS` y `FRONTEND_URL`); backend → Vercel (`VITE_API_BASE_URL=https://…/api`,
@@ -376,6 +382,9 @@ php vendor\bin\pint                # formatear código
 - **Decisión: publicar.** Activado Azure for Students (100 USD hasta 2027-12-04). Frontend → Vercel (lo hace un
   compañero), backend → máquina virtual en Azure. Añadidos `vercel.json`, `deploy/VERCEL.md`,
   `CORS_ALLOWED_ORIGIN_PATTERNS` y `tests/Feature/CorsTest.php`.
+- Confirmado que la cuenta de Azure incluye máquinas virtuales Linux gratis. Escritos los scripts de despliegue y la
+  guía `deploy/AZURE.md`. Descubierto que las dependencias exigen PHP ≥ 8.4.1 (Symfony 8): el servidor usará PHP 8.5.
+  Generada la llave SSH `sia_og_azure` en este PC.
 
 ---
 
@@ -401,9 +410,9 @@ php vendor\bin\pint                # formatear código
 - [x] Decidir cómo se presenta: publicada (frontend en Vercel, backend en Azure for Students).
 - [x] `vercel.json` y guía `deploy/VERCEL.md` para el compañero; CORS con patrones opcionales.
 - [ ] Abrir y fusionar el PR `feature/demo` → `Main` (Vercel publica desde `Main`; ahí debe estar `vercel.json`).
-- [ ] Confirmar los servicios gratuitos de la cuenta de Azure (B1s Linux, discos) antes de crear la máquina.
-- [ ] Crear la máquina virtual y escribir/ejecutar `deploy/instalar.sh` (Nginx, PHP 8.3, PostgreSQL, HTTPS, cola,
-      firewall, swap, copias de la BD, límites de subida, `APP_DEBUG=false`).
+- [x] Confirmar los servicios gratuitos de la cuenta de Azure: incluye máquinas virtuales Linux.
+- [x] Escribir `deploy/instalar.sh`, `actualizar.sh`, `cambiar-frontend.sh` y la guía `deploy/AZURE.md`.
+- [ ] Crear la máquina virtual (guía `deploy/AZURE.md`), ponerle nombre DNS y ejecutar `instalar.sh`.
 - [ ] Intercambiar direcciones con el compañero (CORS/FRONTEND_URL ↔ VITE_API_BASE_URL) y probar de punta a punta.
 - [x] Revisar si se puede usar el GitHub Student Developer Pack: no aprobado, y DigitalOcean ya no está en el pack.
 
