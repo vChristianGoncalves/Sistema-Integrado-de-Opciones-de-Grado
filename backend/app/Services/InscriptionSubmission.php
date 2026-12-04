@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\RequestStatus;
+use App\Mail\InscriptionReceived;
 use App\Models\InscriptionRequest;
 use App\Models\Modality;
 use App\Models\Student;
@@ -11,6 +12,7 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -50,7 +52,7 @@ class InscriptionSubmission
         $storedPaths = [];
 
         try {
-            return DB::transaction(function () use ($user, $student, $modality, $fields, $documents, $observations, $ip, $requirementResults, &$storedPaths) {
+            $created = DB::transaction(function () use ($user, $student, $modality, $fields, $documents, $observations, $ip, $requirementResults, &$storedPaths) {
                 // Cupos: se bloquea la fila de la modalidad hasta terminar la transacción.
                 $modality = Modality::whereKey($modality->id)->lockForUpdate()->first();
                 if (! $modality->hasFreeSlots()) {
@@ -145,6 +147,24 @@ class InscriptionSubmission
             }
 
             throw $e;
+        }
+
+        $this->sendConfirmation($created);
+
+        return $created;
+    }
+
+    /** Correo de confirmación por la cola. La radicación ya quedó hecha: si el correo falla, no se deshace. */
+    private function sendConfirmation(InscriptionRequest $request): void
+    {
+        if (! $request->student_email) {
+            return;
+        }
+
+        try {
+            Mail::to($request->student_email, $request->student_name)->queue(new InscriptionReceived($request));
+        } catch (\Throwable $e) {
+            report($e);
         }
     }
 

@@ -20,6 +20,13 @@ return [
         'Si no se matricula o aplaza el desarrollo de la opción de grado deberá volver a realizar el proceso.',
     ),
 
+    // Quién firma los correos y a dónde llegan las respuestas del estudiante (reply-to).
+    'coordination_name' => 'Coordinación de Investigación y Creación',
+    'contact_email' => env('CONVOCATORIA_CONTACT_EMAIL', 'coord.investigaciones@academico.ibero.edu.co'),
+
+    // Dirección del frontend: los correos enlazan a "Mis solicitudes".
+    'frontend_url' => rtrim(env('FRONTEND_URL', 'http://localhost:5173'), '/'),
+
     // Prefijos del consecutivo: SOL-2026-0159 (id interno) y OG-2026-0159 (radicado).
     'request_prefix' => 'SOL',
     'radicado_prefix' => 'OG',
