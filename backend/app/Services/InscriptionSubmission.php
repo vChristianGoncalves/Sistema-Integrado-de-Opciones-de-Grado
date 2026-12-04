@@ -152,14 +152,11 @@ class InscriptionSubmission
 
     private function ensureCallIsOpen(): void
     {
-        $deadline = config('convocatoria.deadline');
-        if (! $deadline) {
-            return;
-        }
+        $convocatoria = app(Convocatoria::class);
 
-        if (Carbon::now()->greaterThan(Carbon::parse($deadline)->endOfDay())) {
+        if (! $convocatoria->isOpen()) {
             throw ValidationException::withMessages([
-                'modality_id' => 'La convocatoria de inscripción cerró el '.config('convocatoria.deadline_text').'.',
+                'modality_id' => 'La convocatoria de inscripción cerró el '.$convocatoria->deadlineText().'.',
             ]);
         }
     }
