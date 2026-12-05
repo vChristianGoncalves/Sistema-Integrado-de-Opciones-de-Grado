@@ -97,6 +97,9 @@ return [
             'prefix_indexes' => true,
             'search_path' => 'public',
             'sslmode' => env('DB_SSLMODE', 'prefer'),
+            // Las columnas timestamptz guardan la hora de la aplicación (Bogotá). Sin esto, una base en UTC (p. ej. Neon)
+            // interpreta esas horas como UTC y quedan corridas 5 horas.
+            'timezone' => env('DB_TIMEZONE', env('APP_TIMEZONE', 'America/Bogota')),
         ],
 
         'sqlsrv' => [
