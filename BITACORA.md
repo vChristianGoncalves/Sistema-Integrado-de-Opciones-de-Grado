@@ -318,6 +318,8 @@ php vendor\bin\pint                # formatear código
   raíz**: en `backend/` ese comando arranca otra cosa y falla).
 - **Puerto:** `vite.config.js` tiene `strictPort: true`: si ya hay un Vite viejo en 5173, falla en vez de pasarse en
   silencio al 5174 (que no está en CORS). Cerrar el viejo y volver a arrancar.
+- **La zona horaria de la conexión a PostgreSQL** la fija `config/database.php` (`DB_TIMEZONE` → `APP_TIMEZONE`): no
+  depender de la zona por defecto del servidor de base de datos.
 - `vite.config.js` ignora `backend/` al vigilar archivos: las vistas compiladas de Laravel hacían caer a Vite (`EBUSY`).
 - **Correos en modo log:** quedan completos en `backend/storage/logs/correos.log` (`MAIL_MAILER=log`, `MAIL_LOG_CHANNEL=correos`).
 - Para empezar de cero: `php artisan migrate:fresh --seed`, borrar `backend/storage/app/private/solicitudes/` y
@@ -418,6 +420,18 @@ php vendor\bin\pint                # formatear código
   (Ohio). Primer despliegue correcto en 1 min 42 s: migraciones y datos de prueba cargados. Comprobado desde este PC:
   `/api/convocatoria`, `/up`, login de coordinación, bandeja y CORS para `localhost:5173`. Por ahora
   `CORS_ALLOWED_ORIGINS` y `FRONTEND_URL` son `http://localhost:5173` (falta la dirección de Vercel).
+- **PR #2 fusionado en `Main`** (merge `a71e20c`): convocatoria, correos, detalles, despliegue en Vercel/Render.
+  Variables de Vercel entregadas al compañero (`VITE_API_BASE_URL=https://sia-og-api.onrender.com/api`, etc.).
+- Render despliega ahora desde `Main`. Comprobado: convocatoria, login de estudiante y coordinación, modalidades,
+  requisitos, perfil e historial. En el plan gratis (0,1 CPU) el login tarda de 2 a 12 s (bcrypt); el resto, ~1 s.
+- **Prueba de punta a punta con el backend de Render** (frontend local con `.env.local` → Render; copia del
+  `.env.local` anterior en `.env.backend.local`): radicado `OG-2026-0159` con PDF; validación (avales y docente) y
+  descarga del PDF idéntico al original: OK. PDF de prueba en `C:\Users\HP\Downloads\soporte-prueba-sia-og.pdf`.
+- **Error encontrado: horas corridas 5 horas en Neon.** Las columnas `timestamptz` reciben la hora de Bogotá sin
+  desfase; el PostgreSQL local está en `America/Bogota` (por eso no se veía) y Neon en UTC. Corregido en
+  `config/database.php`: la conexión fija `timezone` (`DB_TIMEZONE`, por defecto `APP_TIMEZONE`). Nueva prueba
+  `DatabaseTimezoneTest` (falla si la conexión queda en UTC). 58 pruebas en verde. Rama `feature/zona-horaria`.
+  Los registros escritos en Neon antes del arreglo quedan con la hora mal: reiniciar los datos de la demo.
 
 ## 7. Pendientes
 - [x] Crear el proyecto Laravel en `backend/` (fase 1).
@@ -440,7 +454,10 @@ php vendor\bin\pint                # formatear código
 - [x] Detalles visibles: campana (quitada en estudiante, útil en coordinación) y nombres verosímiles de docentes.
 - [x] Decidir cómo se presenta: publicada (frontend en Vercel, backend en Azure for Students).
 - [x] `vercel.json` y guía `deploy/VERCEL.md` para el compañero; CORS con patrones opcionales.
-- [ ] Abrir y fusionar el PR `feature/demo` → `Main` (Vercel publica desde `Main`; ahí debe estar `vercel.json`).
+- [x] Abrir y fusionar el PR `feature/demo` → `Main` (PR #2, fusionado el 2026-12-05, merge `a71e20c`).
+- [x] En Render, cambiar la rama del servicio de `feature/demo` a `Main` (desplegado y comprobado).
+- [ ] Fusionar `feature/zona-horaria` (horas en Neon), redesplegar Render y reiniciar los datos de la demo en Neon.
+- [ ] Volver a dejar `.env.local` apuntando al backend local cuando termine la prueba (copiar `.env.backend.local`).
 - [x] Confirmar los servicios gratuitos de la cuenta de Azure: incluye máquinas virtuales Linux.
 - [x] Escribir `deploy/instalar.sh`, `actualizar.sh`, `cambiar-frontend.sh` y la guía `deploy/AZURE.md`.
 - [x] ~~Crear la máquina virtual en Azure~~ (descartado: la suscripción no dejó continuar).
