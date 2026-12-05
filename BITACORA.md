@@ -231,13 +231,25 @@ Transiciones: `pendiente → en_revision | devuelta | rechazada`; `en_revision �
     por persona): se añade el correo institucional a la cuenta actual y se vuelve a solicitar.
   - Opción A: **presentar desde este PC** (los 3 procesos locales); si otros deben entrar, túnel gratuito (Cloudflare Tunnel)
     mientras el PC esté encendido. Gratis y sin dependencias externas.
-  - Opción B: Vercel + Render gratis (Docker; se duerme a los 15 min y tarda ~1 min en despertar; 750 h/mes; sin disco
-    persistente: los PDF se pierden) + Neon (PostgreSQL gratis, 1 GB, se apaga a los 5 min y despierta solo) +
-    opcional Supabase Storage para conservar los PDF (1 GB; pausa el proyecto tras 1 semana sin actividad).
-  - **Opción C (elegida, 2026-12-04): Azure for Students**, activado con el correo institucional: 100 USD de crédito,
+  - **Opción B (elegida, 2026-12-05): Vercel + Render + Neon**, todo gratis y sin tarjeta. Guía: **`deploy/RENDER.md`**.
+    - Render (plan Free, Docker, región Virginia): `backend/Dockerfile` (PHP 8.5 + Apache, raíz `backend/`),
+      configuración en `backend/docker/`.
+    - El arranque (`docker/start.sh`) hace `optimize`, `migrate` (con reintentos porque Neon tarda en despertar) y
+      `app:seed-demo` (carga los datos de prueba solo si la base está vacía; está en `routes/console.php`).
+    - Sin consola ni trabajador: `QUEUE_CONNECTION=sync`, correos en modo log a `stderr` (se ven en Render → Logs),
+      `LOG_LEVEL=debug`, `SESSION_DRIVER=array` y `CACHE_STORE=file` para que el chequeo `/up` no despierte la base.
+    - Se duerme a los 15 min y tarda ~1 min en despertar → en Vercel `VITE_API_TIMEOUT_MS=90000` (nuevo, en
+      `src/api/clienteHttp.js`; por defecto 20000).
+    - El disco se borra al dormirse o desplegar: los PDF subidos se pierden (la descarga responde 404 con mensaje).
+    - Neon (PostgreSQL 17, AWS US East, conexión directa sin pooling) en `DB_URL` + `DB_SSLMODE=require`.
+    - `APP_KEY` de Render: en `credenciales.local` (`RENDER_APP_KEY`). La cadena de Neon tampoco va al repositorio.
+    - No se pudo probar la imagen Docker en este PC (no tiene Docker): se probó la configuración equivalente en local
+      (cola `sync`, correos a `stderr`, `optimize`, `app:seed-demo` con base vacía y con datos).
+  - ~~Opción C: Azure for Students~~: **descartada** (2026-12-05) porque la suscripción no dejó continuar.
+    Se había activado con el correo institucional: 100 USD de crédito,
     vence el **2027-12-04**, sin tarjeta (si se acaba el crédito, los servicios se detienen; no se cobra).
-    Plan: **una sola máquina virtual Linux B1s** (gratis 12 meses si está en los servicios gratuitos de la cuenta; por
-    confirmar) con Nginx + PHP 8.3 + PostgreSQL + `queue:work` (systemd) + PDF en disco + HTTPS con Let's Encrypt
+    Plan: **una sola máquina virtual Linux** `Standard_B2ats_v2` o `B1s` (los tamaños gratuitos no salieron como
+    cubiertos; se paga con el crédito, unos 13 USD al mes, para unos 2 meses de demostración) con Nginx + PHP 8.5 + PostgreSQL + `queue:work` (systemd) + PDF en disco + HTTPS con Let's Encrypt
     sobre el nombre DNS de Azure (obligatorio: el frontend en Vercel es HTTPS). Costo esperado: la IP pública
     (~3–4 USD/mes). Guía: **`deploy/AZURE.md`**. Scripts: `deploy/instalar.sh` (instala todo; se puede repetir),
     `deploy/actualizar.sh` (trae lo último de la rama), `deploy/cambiar-frontend.sh` (CORS + FRONTEND_URL).
@@ -246,7 +258,7 @@ Transiciones: `pendiente → en_revision | devuelta | rechazada`; `en_revision �
     Acceso SSH: usuario `azureuser`, llave privada en este PC: `C:\Users\HP\.ssh\sia_og_azure` (sin frase de paso;
     la pública se pegó en Azure). `.gitattributes` fuerza LF en `*.sh`.
 - **Reparto (2026-12-04):** el **frontend lo publica un compañero en Vercel** (guía: `deploy/VERCEL.md`; `vercel.json`
-  en la raíz) y **el backend en Azure lo configura DaniusFts1**. Intercambio: Vercel → backend
+  en la raíz) y **el backend lo configura DaniusFts1** (en Render + Neon desde el 2026-12-05). Intercambio: Vercel → backend
   (`CORS_ALLOWED_ORIGINS` y `FRONTEND_URL`); backend → Vercel (`VITE_API_BASE_URL=https://…/api`,
   `VITE_USE_MOCK_DATA=false`, y volver a desplegar porque las `VITE_*` se leen al compilar). Mientras tanto Vercel
   puede funcionar con `VITE_USE_MOCK_DATA=true`. El CORS admite patrones (`CORS_ALLOWED_ORIGIN_PATTERNS`) para las
@@ -385,8 +397,21 @@ php vendor\bin\pint                # formatear código
 - Confirmado que la cuenta de Azure incluye máquinas virtuales Linux gratis. Escritos los scripts de despliegue y la
   guía `deploy/AZURE.md`. Descubierto que las dependencias exigen PHP ≥ 8.4.1 (Symfony 8): el servidor usará PHP 8.5.
   Generada la llave SSH `sia_og_azure` en este PC.
+- Creado `TRANSFERENCIA-CONTEXTO.md`: estado exacto y próximos pasos para retomar en una conversación nueva
+  (en ese momento se estaba creando la máquina virtual en Azure: x64, tamaño Standard_B1s).
+- **Azure: los tamaños gratuitos no aparecen como cubiertos en la cuenta.** Decisión: pagar la máquina con el crédito,
+  porque la demostración dura unos 2 meses y no es producción. Tamaño `Standard_B2ats_v2` (o `B1s`), x64, disco SSD
+  estándar de 32 GiB: unos 13 USD al mes (unos 27 USD en total de los 100). Poner un presupuesto de 40 USD con aviso
+  y borrar el grupo de recursos `sia-og-rg` al terminar.
 
 ---
+
+### 2026-12-05
+- **Azure no dejó continuar** con la suscripción de estudiante. Decisión: backend en **Render + Neon** (gratis).
+  Añadidos `backend/Dockerfile`, `backend/.dockerignore`, `backend/docker/` (Apache, PHP, arranque), el comando
+  `app:seed-demo`, la guía `deploy/RENDER.md` y `VITE_API_TIMEOUT_MS` en el frontend. `deploy/AZURE.md` y sus scripts
+  quedan como alternativa. Mensaje de descarga sin archivo: "El archivo no está disponible en el servidor (…)".
+  57 pruebas en verde.
 
 ## 7. Pendientes
 - [x] Crear el proyecto Laravel en `backend/` (fase 1).
@@ -412,7 +437,9 @@ php vendor\bin\pint                # formatear código
 - [ ] Abrir y fusionar el PR `feature/demo` → `Main` (Vercel publica desde `Main`; ahí debe estar `vercel.json`).
 - [x] Confirmar los servicios gratuitos de la cuenta de Azure: incluye máquinas virtuales Linux.
 - [x] Escribir `deploy/instalar.sh`, `actualizar.sh`, `cambiar-frontend.sh` y la guía `deploy/AZURE.md`.
-- [ ] Crear la máquina virtual (guía `deploy/AZURE.md`), ponerle nombre DNS y ejecutar `instalar.sh`.
+- [x] ~~Crear la máquina virtual en Azure~~ (descartado: la suscripción no dejó continuar).
+- [x] Preparar el despliegue en Render + Neon (`backend/Dockerfile`, `deploy/RENDER.md`).
+- [ ] Crear la base en Neon y el servicio en Render (guía `deploy/RENDER.md`); comprobar `/api/convocatoria`.
 - [ ] Intercambiar direcciones con el compañero (CORS/FRONTEND_URL ↔ VITE_API_BASE_URL) y probar de punta a punta.
 - [x] Revisar si se puede usar el GitHub Student Developer Pack: no aprobado, y DigitalOcean ya no está en el pack.
 

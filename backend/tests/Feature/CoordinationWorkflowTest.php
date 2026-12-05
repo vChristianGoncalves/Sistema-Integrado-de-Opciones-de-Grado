@@ -208,7 +208,7 @@ class CoordinationWorkflowTest extends TestCase
 
         $this->getJson("/api/coordinacion/solicitudes/SOL-2026-0158/documentos/{$seedDocument['id']}")
             ->assertNotFound()
-            ->assertJsonPath('message', 'El archivo no está disponible (las solicitudes de prueba no tienen archivos adjuntos).');
+            ->assertJsonPath('message', 'El archivo no está disponible en el servidor (las solicitudes de prueba no tienen archivos adjuntos).');
 
         // El documento existe, pero pertenece a otra solicitud.
         $this->getJson("/api/coordinacion/solicitudes/SOL-2026-0157/documentos/{$seedDocument['id']}")
