@@ -1,6 +1,6 @@
 # Publicar el frontend de SIA-OG en Vercel
 
-El frontend (Vue 3 + Vite) se publica en Vercel. El backend (Laravel) va en un servidor de Azure que configura otra
+El frontend (Vue 3 + Vite) se publica en Vercel. El backend (Laravel) va en Render + Neon (guía `RENDER.md`) y lo configura otra
 persona del equipo. Esta guía cubre solo la parte de Vercel.
 
 El repositorio ya trae `vercel.json` en la raíz (compilación con `npm run build`, carpeta `dist` y la regla que hace
@@ -38,8 +38,9 @@ Cuentas de prueba: `vruizc12@estudiante.ibero.edu.co` / `Estudiante2026*` y
 | Variable | Valor |
 |---|---|
 | `VITE_USE_MOCK_DATA` | `false` |
-| `VITE_API_BASE_URL` | `https://<dirección-del-backend>/api` (te la pasa quien configura Azure) |
+| `VITE_API_BASE_URL` | `https://<dirección-del-backend>/api` (te la pasa quien configura el backend; p. ej. `https://sia-og-api.onrender.com/api`) |
 | `VITE_API_WITH_CREDENTIALS` | `false` |
+| `VITE_API_TIMEOUT_MS` | `90000` (el backend gratis de Render se duerme y tarda ~1 min en despertar) |
 
 La dirección del backend **debe empezar por `https://`**: el navegador bloquea las llamadas desde una página HTTPS a
 una API sin HTTPS.
@@ -63,4 +64,5 @@ producción.
    límite que vienen del servidor. Si sale "No pudimos cargar tu información", abre la consola del navegador (F12):
    - un error de **CORS** → falta tu dirección de Vercel en el backend;
    - **Mixed Content** → `VITE_API_BASE_URL` no usa `https://`;
-   - **404** en `/api/...` → revisa que la dirección termine en `/api`.
+   - **404** en `/api/...` → revisa que la dirección termine en `/api`;
+   - la primera carga tarda o da error de tiempo → el backend estaba dormido: espera un minuto y recarga.

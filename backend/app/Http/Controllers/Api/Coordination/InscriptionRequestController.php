@@ -101,7 +101,7 @@ class InscriptionRequestController extends Controller
         abort_if(
             $document->path === null || ! $disk->exists($document->path),
             404,
-            'El archivo no está disponible (las solicitudes de prueba no tienen archivos adjuntos).',
+            'El archivo no está disponible en el servidor (las solicitudes de prueba no tienen archivos adjuntos).',
         );
 
         return $disk->download($document->path, $document->file_name);

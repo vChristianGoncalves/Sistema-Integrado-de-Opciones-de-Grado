@@ -11,7 +11,8 @@ import { ApiError } from './errorApi'
  */
 const http = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL,
-  timeout: 20000,
+  // En Render gratis la API se duerme y tarda hasta ~1 min en despertar: ahí conviene subir VITE_API_TIMEOUT_MS.
+  timeout: Number(import.meta.env.VITE_API_TIMEOUT_MS) || 20000,
   headers: {
     Accept: 'application/json',
     'X-Requested-With': 'XMLHttpRequest',
