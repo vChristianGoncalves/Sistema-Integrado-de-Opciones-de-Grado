@@ -7,15 +7,23 @@ use App\Http\Resources\ModalityResource;
 use App\Http\Resources\RequirementResource;
 use App\Models\Modality;
 use App\Models\Requirement;
+use App\Services\Convocatoria;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 /**
+ * GET /convocatoria -> convocatoria vigente: periodos, fecha límite y si está abierta (pública)
  * GET /modalidades  -> catálogo de modalidades (el frontend filtra por nivel y facultad;
  *                      el backend vuelve a comprobarlo al radicar)
  * GET /requisitos   -> catálogo de requisitos con sus reglas
  */
 class CatalogController extends Controller
 {
+    public function convocatoria(Convocatoria $convocatoria): JsonResponse
+    {
+        return response()->json(['data' => $convocatoria->toArray()]);
+    }
+
     public function modalities(): AnonymousResourceCollection
     {
         $modalities = Modality::query()

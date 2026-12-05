@@ -65,6 +65,13 @@ return [
             'replace_placeholders' => true,
         ],
 
+        // Con MAIL_MAILER=log y MAIL_LOG_CHANNEL=correos, los correos van aquí y no se mezclan con los errores.
+        'correos' => [
+            'driver' => 'single',
+            'path' => storage_path('logs/correos.log'),
+            'level' => 'debug',
+        ],
+
         'daily' => [
             'driver' => 'daily',
             'path' => storage_path('logs/laravel.log'),
