@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\EndorsementStatus;
 use App\Enums\RequestStatus;
+use App\Mail\InscriptionStatusChanged;
 use App\Models\Advisor;
 use App\Models\InscriptionRequest;
 use App\Models\Modality;
@@ -11,6 +12,7 @@ use App\Models\Requirement;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
@@ -70,7 +72,7 @@ class CoordinationWorkflow
     /** Cambia el estado respetando las transiciones permitidas (App\Enums\RequestStatus). */
     public function changeStatus(InscriptionRequest $request, RequestStatus $next, ?string $comment, User $by): InscriptionRequest
     {
-        return DB::transaction(function () use ($request, $next, $comment, $by) {
+        $updated = DB::transaction(function () use ($request, $next, $comment, $by) {
             $request = InscriptionRequest::whereKey($request->id)->lockForUpdate()->firstOrFail();
             $current = $request->status;
             $comment = $comment !== null ? trim($comment) : null;
@@ -104,6 +106,27 @@ class CoordinationWorkflow
 
             return $request->fresh(InscriptionRequest::FULL_RELATIONS);
         });
+
+        $this->notifyStudent($updated, $next, $comment);
+
+        return $updated;
+    }
+
+    /** Aviso al estudiante por la cola. El cambio ya quedó guardado: si el correo falla, no se deshace. */
+    private function notifyStudent(InscriptionRequest $request, RequestStatus $status, ?string $comment): void
+    {
+        if (! $request->student_email || ! InscriptionStatusChanged::notifies($status)) {
+            return;
+        }
+
+        $comment = $comment !== null && trim($comment) !== '' ? trim($comment) : null;
+
+        try {
+            Mail::to($request->student_email, $request->student_name)
+                ->queue(new InscriptionStatusChanged($request, $status, $comment, $request->advisor?->name));
+        } catch (\Throwable $e) {
+            report($e);
+        }
     }
 
     // ---- Reglas -----------------------------------------------------------------

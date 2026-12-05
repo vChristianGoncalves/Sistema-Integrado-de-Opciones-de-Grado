@@ -27,6 +27,9 @@
         <env name="DB_DATABASE" value="sia_og_test"/>
         <env name="DB_URL" value=""/>
         <env name="MAIL_MAILER" value="array"/>
+        <!-- Las pruebas no dependen de la convocatoria del .env local: sin fecha límite salvo que la prueba la fije. -->
+        <env name="INSCRIPTION_DEADLINE" value=""/>
+        <env name="CONVOCATORIA_PERIODS" value="2027-10 · 2027-14-24 · P1"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="PULSE_ENABLED" value="false"/>
