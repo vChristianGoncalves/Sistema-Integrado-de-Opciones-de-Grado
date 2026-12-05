@@ -1,6 +1,6 @@
 <script setup>
 import { RouterView, RouterLink, useRouter } from 'vue-router'
-import { GraduationCap, LogOut, Bell, FilePlus2, ListChecks } from 'lucide-vue-next'
+import { GraduationCap, LogOut, FilePlus2, ListChecks } from 'lucide-vue-next'
 import { useAuthStore } from '@/estado/estadoAutenticacion'
 import { useInscriptionStore } from '@/estado/estadoInscripcion'
 import { initials } from '@/utilidades/formato'
@@ -51,11 +51,6 @@ async function logout() {
         </div>
 
         <div class="flex items-center gap-2 sm:gap-3">
-          <button type="button" class="relative rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-ink" aria-label="Notificaciones">
-            <Bell class="h-5 w-5" />
-            <span class="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-brand-500 ring-2 ring-white" />
-          </button>
-
           <div class="hidden items-center gap-3 border-l border-slate-200 pl-3 sm:flex">
             <span class="grid h-9 w-9 place-items-center rounded-full bg-slate-100 text-xs font-bold text-slate-700">
               {{ initials(auth.user?.name) }}

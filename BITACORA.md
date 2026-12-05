@@ -10,7 +10,8 @@ Las entradas más recientes van al final de cada sección. Fechas en formato AAA
 **SIA-OG — Sistema Integrado de Opciones de Grado** de la Corporación Universitaria Iberoamericana
 (Dirección de Investigación y Transferencia · Coordinación de Investigación y Creación).
 
-- Repositorio: https://github.com/vChristianGoncalves/Sistema-Integrado-de-Opciones-de-Grado (rama `Main`)
+- Repositorio: https://github.com/vChristianGoncalves/Sistema-Integrado-de-Opciones-de-Grado (rama principal `Main`;
+  se trabaja en ramas `feature/*` y se fusiona con pull request desde la web de GitHub)
 - Carpeta local: `C:\Users\HP\Sistema-Integrado-de-Opciones-de-Grado`
 - Es un proyecto universitario: **no se quiere gastar dinero** en infraestructura.
 
@@ -43,7 +44,8 @@ Cambiar a backend real = poner `VITE_USE_MOCK_DATA=false` en `.env`; las vistas 
 | "Mis solicitudes" del estudiante | `src/vistas/estudiante/VistaMisSolicitudes.vue`, `src/componentes/estudiante/TarjetaSolicitud.vue` |
 | Motor de reglas de requisitos (`>=`, `<=`, `==`, `in`) | `src/utilidades/requisitos.js` |
 | Estados y etiquetas | `src/utilidades/estados.js` |
-| Datos de la convocatoria (fechas, contacto) | `src/utilidades/institucion.js` |
+| Convocatoria vigente (periodos, fecha límite, abierta/cerrada) | `src/estado/estadoConvocatoria.js` ← `src/servicios/servicioConvocatoria.js` ← `GET /convocatoria` |
+| Datos institucionales (contacto, enlaces) y convocatoria del modo simulado | `src/utilidades/institucion.js` |
 | Servicios (único punto que cambia al integrar backend) | `src/servicios/*.js` |
 | Datos simulados (forma que debe imitar el backend) | `src/simulados/*.json`, `src/simulados/baseDatos.js` |
 
@@ -94,7 +96,14 @@ El backend cubre **todo el contrato del frontend**. En este PC el frontend ya us
 - `GET /coordinacion/solicitudes/{id}/documentos/{docId}`: descarga (el documento debe ser de esa solicitud).
   Las solicitudes de prueba no tienen archivo → 404 con mensaje claro.
 - Mensajes de validación en español: `backend/lang/es.json` y `backend/lang/es/validation.php`.
-- **46 pruebas / 546 comprobaciones en verde** + prueba de punta a punta contra el servidor real (13 comprobaciones)
+- **Correos al estudiante** (`app/Mail/InscriptionReceived`, `InscriptionStatusChanged`; vistas en
+  `resources/views/mail/inscripcion/`): confirmación al radicar y aviso en cada cambio de estado (en validación,
+  aprobada con docente, requiere ajustes y no cumple, con el comentario de coordinación). Van por la cola
+  (`ShouldQueue` + `afterCommit`) y se encolan después de confirmar la transacción, con try/catch: si el correo falla,
+  la radicación o el cambio de estado no se deshacen (queda en el log). Guardar la validación no envía correo.
+  Remitente `MAIL_FROM_*`, respuestas a `CONVOCATORIA_CONTACT_EMAIL`, botón a `FRONTEND_URL/estudiante/mis-solicitudes`.
+  Los docentes no tienen correo en la BD: todavía no se les avisa.
+- **57 pruebas / 590 comprobaciones en verde** + prueba de punta a punta contra el servidor real (13 comprobaciones)
   + flujo completo probado a mano en el navegador (2026-12-03).
 - Sin ruta `login` (es solo API): `bootstrap/app.php` usa `redirectGuestsTo(null)` en `api/*` para que una petición
   sin token y sin `Accept: application/json` reciba 401 y no 500.
@@ -129,7 +138,7 @@ El backend cubre **todo el contrato del frontend**. En este PC el frontend ya us
 | Lógica de radicar | `backend/app/Services/InscriptionSubmission.php` + `app/Http/Requests/StoreInscriptionRequest.php` |
 | Lógica de coordinación | `backend/app/Services/CoordinationWorkflow.php` |
 | Motor de requisitos (copia del de JS) | `backend/app/Services/RequirementEvaluator.php` |
-| Datos de la convocatoria (fecha límite, asignaturas, prefijos) | `backend/config/convocatoria.php` |
+| Datos de la convocatoria (periodos, fecha límite, asignaturas, prefijos) | `backend/config/convocatoria.php` + `.env`; lógica en `app/Services/Convocatoria.php` |
 | Traducciones | `backend/lang/` |
 | Tablas | `backend/database/migrations/2026_12_04_100*` |
 | Datos de prueba | `backend/database/seeders/` |
@@ -150,8 +159,15 @@ El backend cubre **todo el contrato del frontend**. En este PC el frontend ya us
 - La secuencia del radicado **no se deshace** si un envío falla después de tomar número: puede haber saltos en la
   numeración (normal en PostgreSQL; poco probable porque todas las validaciones van antes). En las pruebas se reinicia
   con `resetRadicadoSequence()` (`tests/TestCase.php`).
-- Fecha límite: la convocatoria 2026-20 cerró el 2026-08-14. En desarrollo `INSCRIPTION_DEADLINE` está vacío para poder
-  probar; en producción se pone la fecha de la convocatoria vigente.
+- **Convocatoria: una sola fuente, el backend.** `GET /api/convocatoria` (pública) devuelve
+  `{ title, periods, deadline, deadlineText, open, note }` desde `config/convocatoria.php` + `.env`
+  (`INSCRIPTION_DEADLINE`, `CONVOCATORIA_PERIODS`, opcionales `CONVOCATORIA_TITLE`, `CONVOCATORIA_NOTE`).
+  La clase `app/Services/Convocatoria.php` decide si está abierta (el día límite cuenta completo, hora de Colombia) y
+  genera el texto de la fecha en español; la usan el endpoint y la regla de radicar, para que no se contradigan.
+  Se quitó `INSCRIPTION_DEADLINE_TEXT`. Para abrir otra convocatoria basta cambiar el `.env`.
+- **Valores provisionales de la demostración:** periodos "2027-10 · 2027-14-24 · P1", fecha límite 2027-02-13
+  (en `.env`, `.env.example` y en `src/utilidades/institucion.js` para el modo simulado). Cambiarlos cuando se conozcan
+  los reales. `phpunit.xml` deja las pruebas sin fecha límite para no depender del `.env` local.
 - La devolución ("Requiere ajustes") deja la solicitud inactiva: el estudiante radica una nueva (el frontend no tiene
   flujo de corrección). La transición `devuelta → pendiente` existe en el backend, pero la interfaz no la usa.
 - Documentos: la API añade `id` y `downloadable` a cada documento (claves extra que el frontend ignora).
@@ -160,7 +176,8 @@ El backend cubre **todo el contrato del frontend**. En este PC el frontend ya us
   `backend/CLAUDE.md` por uno propio y se borró `AGENTS.md`. Boost no se instaló.
 
 ### Stack decidido
-- **PHP 8.3+ (local: 8.5) + Laravel 13 + PostgreSQL 17**
+- **PHP ≥ 8.4.1 (local: 8.5) + Laravel 13 + PostgreSQL 17**. Aunque `composer.json` dice `^8.3`, el `composer.lock`
+  tiene Symfony 8.2, que exige PHP ≥ 8.4.1: el servidor usa PHP 8.5 (ppa:ondrej/php), no el 8.3 de Ubuntu 24.04.
 - Sanctum (tokens Bearer, `VITE_API_WITH_CREDENTIALS=false`), API Resources, Flysystem (local → S3 compatible en la nube), Mail + colas, PHPUnit (viene con Laravel 13; Pest no se instaló), Laravel Pint.
 - Opcionales: maatwebsite/excel (exportar), Scribe (documentación de la API).
 - **No** usar paquete de roles: solo dos roles → columna `role` + middleware.
@@ -208,8 +225,46 @@ Transiciones: `pendiente → en_revision | devuelta | rechazada`; `en_revision �
 - **Backend → NO en Vercel** (sin PHP oficial, disco efímero, sin colas).
 - **Desarrollo:** local (gratis).
 - **Demostración, sin gastar:**
-  - Opción A (preferida): GitHub Student Developer Pack → crédito DigitalOcean (≈200 USD / 1 año) → un VPS con Laravel + PostgreSQL + archivos en disco. Requiere instalar y mantener el servidor (Nginx, PHP-FPM, HTTPS con Let's Encrypt, firewall, backups). Se puede preparar un script `deploy/instalar.sh`.
-  - Opción B: Render gratis (Docker; se duerme a los 15 min; sin disco persistente; SMTP bloqueado) + PostgreSQL gratis externo (no la de Render: expira a los 30 días) + almacenamiento externo (p. ej. Supabase Storage).
+  - ~~DigitalOcean con el GitHub Student Developer Pack~~: **descartado** (2026-12-04). DigitalOcean salió del pack:
+    el último día para canjear fue el 2026-07-31 y los créditos vencieron el 2026-08-01. Además, a DaniusFts1 no le
+    aprobaron el pack. No crear una segunda cuenta de GitHub para pedirlo (los términos permiten una cuenta gratuita
+    por persona): se añade el correo institucional a la cuenta actual y se vuelve a solicitar.
+  - Opción A: **presentar desde este PC** (los 3 procesos locales); si otros deben entrar, túnel gratuito (Cloudflare Tunnel)
+    mientras el PC esté encendido. Gratis y sin dependencias externas.
+  - **Opción B (elegida, 2026-12-05): Vercel + Render + Neon**, todo gratis y sin tarjeta. Guía: **`deploy/RENDER.md`**.
+    - **Publicado (2026-12-05): `https://sia-og-api.onrender.com`** (API en `/api`). Neon: proyecto `sia-og`,
+      rama `production`, AWS US East 2 (Ohio), plan gratis.
+    - Render (plan Free, Docker, región Ohio): `backend/Dockerfile` (PHP 8.5 + Apache, raíz `backend/`),
+      configuración en `backend/docker/`.
+    - El arranque (`docker/start.sh`) hace `optimize`, `migrate` (con reintentos porque Neon tarda en despertar) y
+      `app:seed-demo` (carga los datos de prueba solo si la base está vacía; está en `routes/console.php`).
+    - Sin consola ni trabajador: `QUEUE_CONNECTION=sync`, correos en modo log a `stderr` (se ven en Render → Logs),
+      `LOG_LEVEL=debug`, `SESSION_DRIVER=array` y `CACHE_STORE=file` para que el chequeo `/up` no despierte la base.
+    - Se duerme a los 15 min y tarda ~1 min en despertar → en Vercel `VITE_API_TIMEOUT_MS=90000` (nuevo, en
+      `src/api/clienteHttp.js`; por defecto 20000).
+    - El disco se borra al dormirse o desplegar: los PDF subidos se pierden (la descarga responde 404 con mensaje).
+    - Neon (PostgreSQL, AWS US East 2 Ohio, conexión directa sin pooling) en `DB_URL` + `DB_SSLMODE=require`.
+    - `APP_KEY` de Render: en `credenciales.local` (`RENDER_APP_KEY`). La cadena de Neon tampoco va al repositorio.
+    - No se pudo probar la imagen Docker en este PC (no tiene Docker): se probó la configuración equivalente en local
+      (cola `sync`, correos a `stderr`, `optimize`, `app:seed-demo` con base vacía y con datos).
+  - ~~Opción C: Azure for Students~~: **descartada** (2026-12-05) porque la suscripción no dejó continuar.
+    Se había activado con el correo institucional: 100 USD de crédito,
+    vence el **2027-12-04**, sin tarjeta (si se acaba el crédito, los servicios se detienen; no se cobra).
+    Plan: **una sola máquina virtual Linux** `Standard_B2ats_v2` o `B1s` (los tamaños gratuitos no salieron como
+    cubiertos; se paga con el crédito, unos 13 USD al mes, para unos 2 meses de demostración) con Nginx + PHP 8.5 + PostgreSQL + `queue:work` (systemd) + PDF en disco + HTTPS con Let's Encrypt
+    sobre el nombre DNS de Azure (obligatorio: el frontend en Vercel es HTTPS). Costo esperado: la IP pública
+    (~3–4 USD/mes). Guía: **`deploy/AZURE.md`**. Scripts: `deploy/instalar.sh` (instala todo; se puede repetir),
+    `deploy/actualizar.sh` (trae lo último de la rama), `deploy/cambiar-frontend.sh` (CORS + FRONTEND_URL).
+    En el servidor: código en `/var/www/sia-og`, cola como servicio `sia-og-queue`, copias diarias en
+    `/var/backups/sia-og`, contraseña de la BD en `/root/sia-og-db.txt` (solo root; nunca en el repositorio).
+    Acceso SSH: usuario `azureuser`, llave privada en este PC: `C:\Users\HP\.ssh\sia_og_azure` (sin frase de paso;
+    la pública se pegó en Azure). `.gitattributes` fuerza LF en `*.sh`.
+- **Reparto (2026-12-04):** el **frontend lo publica un compañero en Vercel** (guía: `deploy/VERCEL.md`; `vercel.json`
+  en la raíz) y **el backend lo configura DaniusFts1** (en Render + Neon desde el 2026-12-05). Intercambio: Vercel → backend
+  (`CORS_ALLOWED_ORIGINS` y `FRONTEND_URL`); backend → Vercel (`VITE_API_BASE_URL=https://…/api`,
+  `VITE_USE_MOCK_DATA=false`, y volver a desplegar porque las `VITE_*` se leen al compilar). Mientras tanto Vercel
+  puede funcionar con `VITE_USE_MOCK_DATA=true`. El CORS admite patrones (`CORS_ALLOWED_ORIGIN_PATTERNS`) para las
+  vistas previas de Vercel; no usar uno para todo `*.vercel.app`.
 - **Producción:** preguntar a TI de la universidad; hay datos personales (Ley 1581 de 2012).
 
 ---
@@ -246,6 +301,7 @@ En PowerShell (si `php` no se reconoce, primero: `$env:Path = "C:\Users\HP\.conf
 cd C:\Users\HP\Sistema-Integrado-de-Opciones-de-Grado\backend
 php artisan migrate:fresh --seed   # reconstruye la BD con los datos de prueba
 php artisan serve                  # API en http://localhost:8000/api
+php artisan queue:work             # en OTRA terminal: envía los correos encolados
 php artisan test                   # pruebas
 php vendor\bin\pint                # formatear código
 ```
@@ -257,11 +313,17 @@ php vendor\bin\pint                # formatear código
 ### Frontend conectado al backend real (solo en este PC)
 - `.env.local` en la raíz (ignorado por git, tiene prioridad sobre `.env`): `VITE_USE_MOCK_DATA=false`,
   `VITE_API_BASE_URL=http://localhost:8000/api`. Para volver al modo simulado: borrar `.env.local`.
-- Con `.env.local` activo hay que tener **los dos servidores** corriendo: `php artisan serve` (backend) y `npm run dev` (frontend).
-- **Ojo con el puerto:** si ya hay un Vite viejo en 5173, `npm run dev` se pasa en silencio al 5174 (que no está en CORS)
-  y en el navegador se sigue usando el viejo (que puede estar en modo simulado si arrancó antes de crear `.env.local`).
-  Arrancar con `npm run dev -- --strictPort` para que falle en vez de cambiar de puerto, y cerrar el Vite viejo.
-- Para empezar de cero: `php artisan migrate:fresh --seed` y borrar `backend/storage/app/private/solicitudes/`.
+- Con `.env.local` activo hay que tener **tres procesos** corriendo: `php artisan serve` (API), `php artisan queue:work`
+  (correos; sin él los correos se quedan en la tabla `jobs` y salen cuando arranque) y `npm run dev` (frontend, **desde la
+  raíz**: en `backend/` ese comando arranca otra cosa y falla).
+- **Puerto:** `vite.config.js` tiene `strictPort: true`: si ya hay un Vite viejo en 5173, falla en vez de pasarse en
+  silencio al 5174 (que no está en CORS). Cerrar el viejo y volver a arrancar.
+- `vite.config.js` ignora `backend/` al vigilar archivos: las vistas compiladas de Laravel hacían caer a Vite (`EBUSY`).
+- **Correos en modo log:** quedan completos en `backend/storage/logs/correos.log` (`MAIL_MAILER=log`, `MAIL_LOG_CHANNEL=correos`).
+- Para empezar de cero: `php artisan migrate:fresh --seed`, borrar `backend/storage/app/private/solicitudes/` y
+  **volver a arrancar `php artisan queue:work`** (al reconstruir la BD el trabajador se detiene: recibe la señal de
+  reinicio o falla porque la tabla `cache` desaparece un momento; es normal).
+  Después de cambiar el `.env`: `php artisan queue:restart` y arrancarlo de nuevo (lee la configuración una sola vez).
 
 ### Ajustes del PHP de Herd (este PC)
 - `C:\Users\HP\.config\herd\bin\php85\php.ini`: `upload_max_filesize = 20M` y `post_max_size = 25M` (antes 2M y 8M,
@@ -311,8 +373,51 @@ php vendor\bin\pint                # formatear código
   motivo de la última devolución/rechazo. Enlace en el menú (también en móvil). Revisado en el navegador: OK.
 - Backend: prueba de `GET /estudiantes/me/inscripciones` (solo ve las suyas y los cambios de coordinación). 46 pruebas.
 - **Decisión: el objetivo inmediato es una demostración** (no uso real todavía). Plan en "Pendientes".
+- **PR #1 fusionado en `Main`** (merge `e4845ce`): backend, frontend integrado, documentación, arreglo del 401 y
+  "Mis solicitudes". Borrada la rama local `feature/backend-laravel` (la remota sigue en GitHub).
+- Rama de trabajo nueva: **`feature/demo`** (desde `Main`), para los pendientes de la demostración.
+- **Convocatoria desde el backend** (`GET /api/convocatoria`, ver "Decisiones de diseño"). El frontend muestra
+  periodos y fecha límite desde ahí (inscripción, tarjeta de ayuda, panel de coordinación). Si la convocatoria está
+  cerrada, el estudiante lo ve antes de llenar el asistente. Datos provisionales: 2027-10 · 2027-14-24 · P1, hasta el
+  13 de febrero de 2027. Nueva `tests/Feature/ConvocatoriaTest.php`: 50 pruebas en verde.
+- Rama `feature/demo` subida a GitHub (respaldo; el PR se abre al terminar los puntos de la demostración).
+- **Decisión: correos en modo log** para la demostración (sin cuentas externas). Implementados la confirmación de
+  radicado y los avisos de cambio de estado, por la cola. `APP_NAME` pasó a "SIA-OG" (sale en el correo). Probado de
+  punta a punta con el servidor y `queue:work`: los correos quedan en `storage/logs/correos.log`.
+  Nueva `tests/Feature/StudentMailTest.php`: 56 pruebas en verde.
+- Corregido: Vite se caía (`EBUSY`) al vigilar los temporales de `backend/storage`; ahora ignora `backend/` y usa
+  `strictPort`. Base de datos reiniciada con los datos de prueba al terminar.
+- **Detalles visibles:** se quitó la campana falsa del estudiante (su punto rojo no significaba nada; para eso está
+  "Mis solicitudes"). La de coordinación ahora muestra el número de solicitudes por gestionar y lleva a la bandeja
+  con ese filtro. Los 8 docentes de prueba tienen nombres inventados verosímiles (antes "Docente asesor FCE 1"…),
+  cambiados igual en `src/simulados/` y `backend/database/seeders/data/` y en las pruebas.
+- **Alojamiento:** el Student Pack no fue aprobado y DigitalOcean ya no está en el pack (créditos vencidos el 2026-08-01).
+  Se descarta esa opción; quedan presentar desde este PC, Render + Neon + Vercel, o Azure for Students (ver sección 4).
+- **Decisión: publicar.** Activado Azure for Students (100 USD hasta 2027-12-04). Frontend → Vercel (lo hace un
+  compañero), backend → máquina virtual en Azure. Añadidos `vercel.json`, `deploy/VERCEL.md`,
+  `CORS_ALLOWED_ORIGIN_PATTERNS` y `tests/Feature/CorsTest.php`.
+- Confirmado que la cuenta de Azure incluye máquinas virtuales Linux gratis. Escritos los scripts de despliegue y la
+  guía `deploy/AZURE.md`. Descubierto que las dependencias exigen PHP ≥ 8.4.1 (Symfony 8): el servidor usará PHP 8.5.
+  Generada la llave SSH `sia_og_azure` en este PC.
+- Creado `TRANSFERENCIA-CONTEXTO.md`: estado exacto y próximos pasos para retomar en una conversación nueva
+  (en ese momento se estaba creando la máquina virtual en Azure: x64, tamaño Standard_B1s).
+- **Azure: los tamaños gratuitos no aparecen como cubiertos en la cuenta.** Decisión: pagar la máquina con el crédito,
+  porque la demostración dura unos 2 meses y no es producción. Tamaño `Standard_B2ats_v2` (o `B1s`), x64, disco SSD
+  estándar de 32 GiB: unos 13 USD al mes (unos 27 USD en total de los 100). Poner un presupuesto de 40 USD con aviso
+  y borrar el grupo de recursos `sia-og-rg` al terminar.
 
 ---
+
+### 2026-12-05
+- **Azure no dejó continuar** con la suscripción de estudiante. Decisión: backend en **Render + Neon** (gratis).
+  Añadidos `backend/Dockerfile`, `backend/.dockerignore`, `backend/docker/` (Apache, PHP, arranque), el comando
+  `app:seed-demo`, la guía `deploy/RENDER.md` y `VITE_API_TIMEOUT_MS` en el frontend. `deploy/AZURE.md` y sus scripts
+  quedan como alternativa. Mensaje de descarga sin archivo: "El archivo no está disponible en el servidor (…)".
+  57 pruebas en verde.
+- **Backend publicado en Render** (`https://sia-og-api.onrender.com`, región Ohio, plan Free) con la base en Neon
+  (Ohio). Primer despliegue correcto en 1 min 42 s: migraciones y datos de prueba cargados. Comprobado desde este PC:
+  `/api/convocatoria`, `/up`, login de coordinación, bandeja y CORS para `localhost:5173`. Por ahora
+  `CORS_ALLOWED_ORIGINS` y `FRONTEND_URL` son `http://localhost:5173` (falta la dirección de Vercel).
 
 ## 7. Pendientes
 - [x] Crear el proyecto Laravel en `backend/` (fase 1).
@@ -326,14 +431,23 @@ php vendor\bin\pint                # formatear código
 - [x] Abrir pull request de `feature/backend-laravel` → `Main` (creado desde la web; `gh` no está instalado en este PC).
 
 ### Para la demostración (objetivo actual), en este orden
-- [ ] Revisar y fusionar el pull request en `Main`.
-- [ ] Convocatoria desde una sola fuente: hoy el frontend muestra "Fecha máxima: 14 de agosto de 2026" (ya vencida),
-      escrita a mano en `src/utilidades/institucion.js`. Endpoint `/convocatoria` en el backend (`config/convocatoria.php`).
-- [ ] Correos (confirmación de radicado, cambios de estado) con colas. La pantalla de éxito ya promete un correo.
-- [ ] Detalles visibles: campana de notificaciones con punto rojo falso; docentes "Docente asesor FCE 1" → nombres verosímiles.
-- [ ] Publicar: frontend en Vercel (`vercel.json`) + backend con PostgreSQL (DigitalOcean con el GitHub Student
-      Developer Pack, o Render). Producción: `APP_DEBUG=false`, HTTPS, CORS con el dominio de Vercel, límites de subida, backups.
-- [ ] Revisar si se puede usar el GitHub Student Developer Pack.
+- [x] Revisar y fusionar el pull request en `Main` (PR #1, fusionado el 2026-12-04).
+- [x] Convocatoria desde una sola fuente (`GET /api/convocatoria`). Datos provisionales.
+- [ ] Confirmar los periodos y la fecha límite reales de la convocatoria que se mostrará (cambiar `.env`).
+- [x] Correos (confirmación de radicado, cambios de estado) con colas, en modo log (`storage/logs/correos.log`).
+- [ ] (Opcional) Para enviarlos de verdad: SMTP (Mailtrap para pruebas, o la cuenta institucional en producción).
+- [ ] (Opcional) Avisar al docente asesor al aprobar: falta su correo en la tabla `advisors`.
+- [x] Detalles visibles: campana (quitada en estudiante, útil en coordinación) y nombres verosímiles de docentes.
+- [x] Decidir cómo se presenta: publicada (frontend en Vercel, backend en Azure for Students).
+- [x] `vercel.json` y guía `deploy/VERCEL.md` para el compañero; CORS con patrones opcionales.
+- [ ] Abrir y fusionar el PR `feature/demo` → `Main` (Vercel publica desde `Main`; ahí debe estar `vercel.json`).
+- [x] Confirmar los servicios gratuitos de la cuenta de Azure: incluye máquinas virtuales Linux.
+- [x] Escribir `deploy/instalar.sh`, `actualizar.sh`, `cambiar-frontend.sh` y la guía `deploy/AZURE.md`.
+- [x] ~~Crear la máquina virtual en Azure~~ (descartado: la suscripción no dejó continuar).
+- [x] Preparar el despliegue en Render + Neon (`backend/Dockerfile`, `deploy/RENDER.md`).
+- [x] Crear la base en Neon y el servicio en Render (guía `deploy/RENDER.md`); comprobar `/api/convocatoria`.
+- [ ] Intercambiar direcciones con el compañero (CORS/FRONTEND_URL ↔ VITE_API_BASE_URL) y probar de punta a punta.
+- [x] Revisar si se puede usar el GitHub Student Developer Pack: no aprobado, y DigitalOcean ya no está en el pack.
 
 ### Para uso real (después de la demostración)
 - [ ] Cuentas reales: hoy solo existen las 2 de prueba; no hay creación de usuarios ni "olvidé mi contraseña".

@@ -15,11 +15,17 @@ export const INSTITUCION = {
   horario: 'Lunes a viernes · 8:00 a. m. – 6:00 p. m.',
 }
 
+/**
+ * Convocatoria vigente en MODO SIMULADO. Con el backend real, título, periodos, fecha límite y nota vienen de
+ * GET /convocatoria (backend/config/convocatoria.php + .env) a través de src/estado/estadoConvocatoria.js:
+ * no uses estos valores directamente en las vistas.
+ * Valores provisionales para la demostración (2026-12-04).
+ */
 export const CONVOCATORIA = {
-  titulo: 'Inscripción Opciones de grado programas virtuales y presenciales 2026-20 / 2026-34-44 y P4',
-  periodos: '2026-20 · 2026-34-44 · P4',
-  fechaLimite: '2026-08-14',
-  fechaLimiteTexto: '14 de agosto de 2026',
+  titulo: 'Inscripción Opciones de grado programas virtuales y presenciales',
+  periodos: '2027-10 · 2027-14-24 · P1',
+  fechaLimite: '2027-02-13',
+  fechaLimiteTexto: '13 de febrero de 2027',
   avanceMinimo: 60,
   notaMinimaAprobatoria: 3.5,
   nota:

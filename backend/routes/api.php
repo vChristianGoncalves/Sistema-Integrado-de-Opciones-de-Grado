@@ -16,6 +16,9 @@ use Illuminate\Support\Facades\Route;
 // ---- Autenticación -----------------------------------------------------------
 Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:login');
 
+// ---- Convocatoria vigente (pública: no tiene datos personales) -----------------------
+Route::get('/convocatoria', [CatalogController::class, 'convocatoria']);
+
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('/auth/logout', [AuthController::class, 'logout']);
     Route::get('/auth/me', [AuthController::class, 'me']);

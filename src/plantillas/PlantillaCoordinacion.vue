@@ -30,6 +30,12 @@ const upcoming = [
 onMounted(() => coord.fetchRequests())
 watch(() => route.fullPath, () => (sidebarOpen.value = false))
 
+/** Campana: lleva a la bandeja con el filtro "Por gestionar" (preinscritas y en validación). */
+function openPending() {
+  coord.resetFilters()
+  router.push({ name: 'admin-requests' })
+}
+
 function submitSearch() {
   coord.filters.search = quickSearch.value
   coord.filters.status = 'all'
@@ -130,9 +136,21 @@ async function logout() {
           <input id="quick-search" v-model="quickSearch" type="search" class="input h-10 py-2 pl-9" placeholder="Buscar radicado, ID o estudiante…" />
         </form>
 
-        <button type="button" class="relative rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-ink" aria-label="Notificaciones">
+        <button
+          type="button"
+          class="relative rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-ink"
+          :aria-label="coord.pendingCount ? `${coord.pendingCount} solicitudes por gestionar` : 'No hay solicitudes por gestionar'"
+          :title="coord.pendingCount ? `${coord.pendingCount} solicitudes por gestionar` : 'No hay solicitudes por gestionar'"
+          @click="openPending"
+        >
           <Bell class="h-5 w-5" />
-          <span v-if="coord.pendingCount" class="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-brand-500 ring-2 ring-white" />
+          <span
+            v-if="coord.pendingCount"
+            class="absolute -right-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-brand-400 px-1 text-[10px] font-bold text-ink ring-2 ring-white"
+            aria-hidden="true"
+          >
+            {{ coord.pendingCount > 99 ? '99+' : coord.pendingCount }}
+          </span>
         </button>
       </header>
 
