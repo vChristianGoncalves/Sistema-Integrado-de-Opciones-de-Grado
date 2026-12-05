@@ -1,5 +1,8 @@
 # Publicar el backend de SIA-OG en Azure (máquina virtual Linux)
 
+> **No se usa por ahora (2026-12-05):** la suscripción Azure for Students no permitió continuar. El backend de la
+> demostración va en **Render + Neon** (ver `RENDER.md`). Esta guía queda como alternativa si se consigue un servidor.
+
 Cuenta: **Azure for Students** (100 USD de crédito, sin tarjeta). El backend (Laravel + PostgreSQL + cola de correos +
 soportes PDF) corre en **una sola máquina virtual Ubuntu B1s**, que entra en los servicios gratuitos de 12 meses.
 El frontend se publica aparte en Vercel (ver `VERCEL.md`).
