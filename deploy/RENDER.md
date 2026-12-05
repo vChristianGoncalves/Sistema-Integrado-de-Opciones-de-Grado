@@ -22,7 +22,8 @@ Ninguno de los dos pide tarjeta.
 2. **Create project:**
    - Nombre `sia-og`
    - PostgreSQL **17**
-   - Región **AWS US East (N. Virginia)**, la misma zona que Render en Virginia.
+   - Región **AWS US East 2 (Ohio)**, la misma zona que Render en Ohio. Lo importante es que coincidan.
+   - Deja apagados los demás servicios que ofrece (Object storage, Functions, etc.) y sáltate el "Agent prompt".
 3. En el panel del proyecto, haz clic en **Connect**:
    - Branch `main`, base `neondb`, rol `neondb_owner`.
    - **Desactiva "Connection pooling"**, porque se usa la conexión directa.
@@ -35,7 +36,7 @@ Ninguno de los dos pide tarjeta.
 ## 2. Crear el servicio en Render
 
 1. Entra a <https://render.com> y crea una cuenta.
-2. Ve a **New → Web Service** y elige la pestaña **Public Git Repository**. Pega
+2. Ve a **New → Web Services → New Web Service** (no uses el Postgres de Render: el gratis se borra a los 30 días) y elige la pestaña **Public Git Repository**. Pega
    `https://github.com/vChristianGoncalves/Sistema-Integrado-de-Opciones-de-Grado` y haz clic en **Connect**.
 3. Configuración:
 
@@ -44,10 +45,10 @@ Ninguno de los dos pide tarjeta.
    | Name | `sia-og-api` (la dirección queda `https://sia-og-api.onrender.com`, o con un sufijo si el nombre está ocupado) |
    | Language | **Docker** |
    | Branch | `Main` (o `feature/demo` si el PR todavía no está fusionado) |
-   | Region | **Virginia (US East)** |
+   | Region | **Ohio (US East)**, la misma que Neon |
    | Root Directory | `backend` |
    | Dockerfile Path | `./Dockerfile` (lo propone solo al poner el Root Directory) |
-   | Instance Type | **Free** |
+   | Instance Type | **Free ($0 / month)**. Render marca por defecto el de 7 USD: cámbialo. |
 
 4. En **Environment Variables**, abre **Add from .env**, pega este bloque y luego completa los cuatro valores marcados:
 

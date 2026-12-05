@@ -232,7 +232,9 @@ Transiciones: `pendiente → en_revision | devuelta | rechazada`; `en_revision �
   - Opción A: **presentar desde este PC** (los 3 procesos locales); si otros deben entrar, túnel gratuito (Cloudflare Tunnel)
     mientras el PC esté encendido. Gratis y sin dependencias externas.
   - **Opción B (elegida, 2026-12-05): Vercel + Render + Neon**, todo gratis y sin tarjeta. Guía: **`deploy/RENDER.md`**.
-    - Render (plan Free, Docker, región Virginia): `backend/Dockerfile` (PHP 8.5 + Apache, raíz `backend/`),
+    - **Publicado (2026-12-05): `https://sia-og-api.onrender.com`** (API en `/api`). Neon: proyecto `sia-og`,
+      rama `production`, AWS US East 2 (Ohio), plan gratis.
+    - Render (plan Free, Docker, región Ohio): `backend/Dockerfile` (PHP 8.5 + Apache, raíz `backend/`),
       configuración en `backend/docker/`.
     - El arranque (`docker/start.sh`) hace `optimize`, `migrate` (con reintentos porque Neon tarda en despertar) y
       `app:seed-demo` (carga los datos de prueba solo si la base está vacía; está en `routes/console.php`).
@@ -241,7 +243,7 @@ Transiciones: `pendiente → en_revision | devuelta | rechazada`; `en_revision �
     - Se duerme a los 15 min y tarda ~1 min en despertar → en Vercel `VITE_API_TIMEOUT_MS=90000` (nuevo, en
       `src/api/clienteHttp.js`; por defecto 20000).
     - El disco se borra al dormirse o desplegar: los PDF subidos se pierden (la descarga responde 404 con mensaje).
-    - Neon (PostgreSQL 17, AWS US East, conexión directa sin pooling) en `DB_URL` + `DB_SSLMODE=require`.
+    - Neon (PostgreSQL, AWS US East 2 Ohio, conexión directa sin pooling) en `DB_URL` + `DB_SSLMODE=require`.
     - `APP_KEY` de Render: en `credenciales.local` (`RENDER_APP_KEY`). La cadena de Neon tampoco va al repositorio.
     - No se pudo probar la imagen Docker en este PC (no tiene Docker): se probó la configuración equivalente en local
       (cola `sync`, correos a `stderr`, `optimize`, `app:seed-demo` con base vacía y con datos).
@@ -412,6 +414,10 @@ php vendor\bin\pint                # formatear código
   `app:seed-demo`, la guía `deploy/RENDER.md` y `VITE_API_TIMEOUT_MS` en el frontend. `deploy/AZURE.md` y sus scripts
   quedan como alternativa. Mensaje de descarga sin archivo: "El archivo no está disponible en el servidor (…)".
   57 pruebas en verde.
+- **Backend publicado en Render** (`https://sia-og-api.onrender.com`, región Ohio, plan Free) con la base en Neon
+  (Ohio). Primer despliegue correcto en 1 min 42 s: migraciones y datos de prueba cargados. Comprobado desde este PC:
+  `/api/convocatoria`, `/up`, login de coordinación, bandeja y CORS para `localhost:5173`. Por ahora
+  `CORS_ALLOWED_ORIGINS` y `FRONTEND_URL` son `http://localhost:5173` (falta la dirección de Vercel).
 
 ## 7. Pendientes
 - [x] Crear el proyecto Laravel en `backend/` (fase 1).
@@ -439,7 +445,7 @@ php vendor\bin\pint                # formatear código
 - [x] Escribir `deploy/instalar.sh`, `actualizar.sh`, `cambiar-frontend.sh` y la guía `deploy/AZURE.md`.
 - [x] ~~Crear la máquina virtual en Azure~~ (descartado: la suscripción no dejó continuar).
 - [x] Preparar el despliegue en Render + Neon (`backend/Dockerfile`, `deploy/RENDER.md`).
-- [ ] Crear la base en Neon y el servicio en Render (guía `deploy/RENDER.md`); comprobar `/api/convocatoria`.
+- [x] Crear la base en Neon y el servicio en Render (guía `deploy/RENDER.md`); comprobar `/api/convocatoria`.
 - [ ] Intercambiar direcciones con el compañero (CORS/FRONTEND_URL ↔ VITE_API_BASE_URL) y probar de punta a punta.
 - [x] Revisar si se puede usar el GitHub Student Developer Pack: no aprobado, y DigitalOcean ya no está en el pack.
 

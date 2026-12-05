@@ -32,18 +32,19 @@ local: frontend Vue 3 y backend Laravel 13 con PostgreSQL. **Ahora se está publ
   Render: si falla, revisar sus **Logs** de compilación. En local sí se probó la configuración equivalente: cola `sync`,
   correo a `stderr`, `optimize` y `app:seed-demo`.
 - La `APP_KEY` para Render ya está generada y guardada en `credenciales.local` como `RENDER_APP_KEY`.
-- Al usuario le toca crear la cuenta y la base en Neon y el servicio en Render, siguiendo `deploy/RENDER.md`.
+- **Backend publicado y comprobado (2026-12-05): `https://sia-og-api.onrender.com`** (Render Free, Ohio), con la base
+  en Neon (proyecto `sia-og`, Ohio). CORS y `FRONTEND_URL` están en `http://localhost:5173` hasta tener la URL de Vercel.
 
 ## 3. Próximos pasos, en orden
 
-1. **Neon:** crear el proyecto `sia-og` (PostgreSQL 17, AWS US East) y copiar la cadena de conexión **directa, sin
+1. ✅ **Neon:** crear el proyecto `sia-og` (PostgreSQL 17, AWS US East) y copiar la cadena de conexión **directa, sin
    pooling**. La cadena lleva la contraseña: no va al repositorio.
-2. **Render:**
+2. ✅ **Render:**
    - Crear un Web Service desde *Public Git Repository* con estos datos: Docker, Root Directory `backend`, región
      Virginia, plan Free, Health Check `/up`, rama `feature/demo` (o `Main` si ya se fusionó).
    - Pegar las variables del bloque de `deploy/RENDER.md` y completar `APP_KEY`, `DB_URL`, `CORS_ALLOWED_ORIGINS` y
      `FRONTEND_URL`.
-3. Comprobar que `https://<servicio>.onrender.com/api/convocatoria` devuelve el JSON.
+3. ✅ Comprobar que `https://<servicio>.onrender.com/api/convocatoria` devuelve el JSON.
 4. **Abrir y fusionar el PR `feature/demo` → `Main`** desde la web de GitHub (`gh` no está instalado). Vercel publica
    desde `Main`. Después, en Render, cambiar la rama a `Main` y hacer *Manual Deploy*.
 5. **Intercambiar direcciones con el compañero:**
