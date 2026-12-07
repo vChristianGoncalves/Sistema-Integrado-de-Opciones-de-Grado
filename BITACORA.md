@@ -432,6 +432,18 @@ php vendor\bin\pint                # formatear código
   `config/database.php`: la conexión fija `timezone` (`DB_TIMEZONE`, por defecto `APP_TIMEZONE`). Nueva prueba
   `DatabaseTimezoneTest` (falla si la conexión queda en UTC). 58 pruebas en verde. Rama `feature/zona-horaria`.
   Los registros escritos en Neon antes del arreglo quedan con la hora mal: reiniciar los datos de la demo.
+- PR #3 (`feature/zona-horaria`) fusionado en `Main` (`536ff7a`) y desplegado en Render. **Base de Neon reiniciada**
+  desde este PC (`migrate:fresh --seed` con `DB_URL`): 15 solicitudes de prueba, próximo radicado `OG-2026-0159`.
+  Desde este PC tarda ~2,5 min por la distancia a Neon. La cadena de Neon está en `credenciales.local` (`NEON_DB_URL`).
+
+### 2026-12-07
+- **Frontend publicado en Vercel** por el compañero: **`https://sistema-integrado-de-opciones-de-gr.vercel.app`**.
+  Comprobado: carga, las rutas internas no dan 404 y el código compilado usa `https://sia-og-api.onrender.com/api` con
+  tiempo de espera de 90 s. En Render: `CORS_ALLOWED_ORIGINS=https://sistema-integrado-de-opciones-de-gr.vercel.app,http://localhost:5173`
+  y `FRONTEND_URL=https://sistema-integrado-de-opciones-de-gr.vercel.app`. CORS comprobado (otros orígenes bloqueados).
+- **Prueba de punta a punta en Vercel + Render + Neon: OK.** `OG-2026-0159` radicada con PDF → validación (avales y
+  docente) → en validación → aprobada. Soporte validado y descargable, requisitos en "cumple", historial con los 4
+  eventos y horas correctas (`-05:00`). La demostración publicada está lista.
 
 ## 7. Pendientes
 - [x] Crear el proyecto Laravel en `backend/` (fase 1).
@@ -456,14 +468,16 @@ php vendor\bin\pint                # formatear código
 - [x] `vercel.json` y guía `deploy/VERCEL.md` para el compañero; CORS con patrones opcionales.
 - [x] Abrir y fusionar el PR `feature/demo` → `Main` (PR #2, fusionado el 2026-12-05, merge `a71e20c`).
 - [x] En Render, cambiar la rama del servicio de `feature/demo` a `Main` (desplegado y comprobado).
-- [ ] Fusionar `feature/zona-horaria` (horas en Neon), redesplegar Render y reiniciar los datos de la demo en Neon.
+- [x] Fusionar `feature/zona-horaria` (horas en Neon), redesplegar Render y reiniciar los datos de la demo en Neon.
+- [x] Intercambiar direcciones con el compañero: Vercel `https://sistema-integrado-de-opciones-de-gr.vercel.app`.
+- [x] Prueba de punta a punta en Vercel, con los cambios de estado (en validación → aprobada).
+- [ ] Antes de presentar: reiniciar los datos de Neon (opcional) y despertar Render abriendo `/up`.
 - [ ] Volver a dejar `.env.local` apuntando al backend local cuando termine la prueba (copiar `.env.backend.local`).
 - [x] Confirmar los servicios gratuitos de la cuenta de Azure: incluye máquinas virtuales Linux.
 - [x] Escribir `deploy/instalar.sh`, `actualizar.sh`, `cambiar-frontend.sh` y la guía `deploy/AZURE.md`.
 - [x] ~~Crear la máquina virtual en Azure~~ (descartado: la suscripción no dejó continuar).
 - [x] Preparar el despliegue en Render + Neon (`backend/Dockerfile`, `deploy/RENDER.md`).
 - [x] Crear la base en Neon y el servicio en Render (guía `deploy/RENDER.md`); comprobar `/api/convocatoria`.
-- [ ] Intercambiar direcciones con el compañero (CORS/FRONTEND_URL ↔ VITE_API_BASE_URL) y probar de punta a punta.
 - [x] Revisar si se puede usar el GitHub Student Developer Pack: no aprobado, y DigitalOcean ya no está en el pack.
 
 ### Para uso real (después de la demostración)
