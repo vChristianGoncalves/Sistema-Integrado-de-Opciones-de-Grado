@@ -445,6 +445,10 @@ php vendor\bin\pint                # formatear código
   docente) → en validación → aprobada. Soporte validado y descargable, requisitos en "cumple", historial con los 4
   eventos y horas correctas (`-05:00`). La demostración publicada está lista.
   Correos en modo log visibles en Render → Logs (buscar `Subject:`); el de "aprobada" salió a las 11:22:25.
+- PR #4 (bitácora) fusionado (`b61822c`). **Base de Neon reiniciada para la presentación**: 15 solicitudes de prueba,
+  próximo radicado `OG-2026-0159`.
+- `.env.local` de este PC vuelve a apuntar al backend local (`http://localhost:8000/api`). Para probar contra Render
+  desde este PC: `VITE_API_BASE_URL=https://sia-og-api.onrender.com/api` y `VITE_API_TIMEOUT_MS=90000`.
 
 ## 7. Pendientes
 - [x] Crear el proyecto Laravel en `backend/` (fase 1).
@@ -472,8 +476,9 @@ php vendor\bin\pint                # formatear código
 - [x] Fusionar `feature/zona-horaria` (horas en Neon), redesplegar Render y reiniciar los datos de la demo en Neon.
 - [x] Intercambiar direcciones con el compañero: Vercel `https://sistema-integrado-de-opciones-de-gr.vercel.app`.
 - [x] Prueba de punta a punta en Vercel, con los cambios de estado (en validación → aprobada).
-- [ ] Antes de presentar: reiniciar los datos de Neon (opcional) y despertar Render abriendo `/up`.
-- [ ] Volver a dejar `.env.local` apuntando al backend local cuando termine la prueba (copiar `.env.backend.local`).
+- [x] Reiniciar los datos de Neon para la presentación (2026-12-07).
+- [ ] Justo antes de presentar: despertar Render abriendo `https://sia-og-api.onrender.com/up`.
+- [x] Volver a dejar `.env.local` apuntando al backend local (2026-12-07; se borró `.env.backend.local`).
 - [x] Confirmar los servicios gratuitos de la cuenta de Azure: incluye máquinas virtuales Linux.
 - [x] Escribir `deploy/instalar.sh`, `actualizar.sh`, `cambiar-frontend.sh` y la guía `deploy/AZURE.md`.
 - [x] ~~Crear la máquina virtual en Azure~~ (descartado: la suscripción no dejó continuar).
