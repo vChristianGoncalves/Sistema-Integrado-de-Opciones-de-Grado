@@ -444,6 +444,7 @@ php vendor\bin\pint                # formatear código
 - **Prueba de punta a punta en Vercel + Render + Neon: OK.** `OG-2026-0159` radicada con PDF → validación (avales y
   docente) → en validación → aprobada. Soporte validado y descargable, requisitos en "cumple", historial con los 4
   eventos y horas correctas (`-05:00`). La demostración publicada está lista.
+  Correos en modo log visibles en Render → Logs (buscar `Subject:`); el de "aprobada" salió a las 11:22:25.
 
 ## 7. Pendientes
 - [x] Crear el proyecto Laravel en `backend/` (fase 1).
