@@ -3,7 +3,7 @@
 Documento para retomar el proyecto en una conversación nueva. Complementa a `BITACORA.md`, que tiene el historial
 completo y las decisiones; aquí va **el estado exacto en que quedó el trabajo y lo que sigue**.
 
-> Para la conversación nueva: responde en español, lee `CLAUDE.md` y `BITACORA.md`, mantén la bitácora al día y
+> Para la conversación nueva: responde en español, lee `BITACORA.md`, mantén la bitácora al día y
 > nunca escribas contraseñas, tokens ni llaves en archivos versionados (el repositorio es público).
 
 ---
@@ -110,7 +110,6 @@ cd ..; npm run dev       # frontend desde la RAÍZ: http://localhost:5173 (stric
 - En PowerShell 5.1, `git commit -m` con comillas internas se rompe: usar `git commit -F archivo`, con el archivo
   escrito **sin BOM** (`[IO.File]::WriteAllText`). El commit `a50f24e` quedó con BOM en el mensaje; es solo cosmético
   y no se reescribió.
-- Termina los mensajes de commit con `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
 - La primera radicación tras dormirse Render puede tardar: la API usa `VITE_API_TIMEOUT_MS` (90000 en Vercel).
 - Si hay un Vite viejo en el puerto 5173, el nuevo falla a propósito (`strictPort`): cerrar el viejo.
 - No usar un patrón CORS para todo `*.vercel.app`. Usar el dominio exacto o `CORS_ALLOWED_ORIGIN_PATTERNS` acotado.
@@ -129,7 +128,6 @@ cd ..; npm run dev       # frontend desde la RAÍZ: http://localhost:5173 (stric
 | Qué | Dónde |
 |---|---|
 | Historial y decisiones | `BITACORA.md` |
-| Instrucciones para Claude | `CLAUDE.md` |
 | Guías de despliegue | `deploy/RENDER.md` (en uso), `deploy/VERCEL.md`, `deploy/AZURE.md` (alternativa) |
 | Imagen Docker del backend | `backend/Dockerfile`, `backend/docker/` |
 | Scripts de servidor propio (alternativa Azure) | `deploy/instalar.sh`, `deploy/actualizar.sh`, `deploy/cambiar-frontend.sh` |

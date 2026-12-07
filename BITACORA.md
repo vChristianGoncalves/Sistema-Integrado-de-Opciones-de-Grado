@@ -172,8 +172,8 @@ El backend cubre **todo el contrato del frontend**. En este PC el frontend ya us
   flujo de corrección). La transición `devuelta → pendiente` existe en el backend, pero la interfaz no la usa.
 - Documentos: la API añade `id` y `downloadable` a cada documento (claves extra que el frontend ignora).
 - Lista de coordinación sin paginar (el frontend espera la lista completa). Pendiente si crece.
-- La plantilla de Laravel traía `CLAUDE.md`/`AGENTS.md` genéricos (pedían instalar Laravel Boost): se reemplazó
-  `backend/CLAUDE.md` por uno propio y se borró `AGENTS.md`. Boost no se instaló.
+- La plantilla de Laravel traía archivos genéricos para asistentes de IA (pedían instalar Laravel Boost): se quitaron.
+  Boost no se instaló.
 
 ### Stack decidido
 - **PHP ≥ 8.4.1 (local: 8.5) + Laravel 13 + PostgreSQL 17**. Aunque `composer.json` dice `^8.3`, el `composer.lock`
@@ -345,7 +345,7 @@ php vendor\bin\pint                # formatear código
 - Decisiones de alojamiento (sección 4) y de stack: PHP + Laravel + PostgreSQL.
 - Instalados Laravel Herd 2.2.0 (descarga oficial, firma verificada; el paquete de winget tenía hash desactualizado) y PostgreSQL 17.12 con pgAdmin (winget).
 - Creada la base de datos `sia_og`.
-- Creados `BITACORA.md`, `CLAUDE.md` y `credenciales.local`.
+- Creados `BITACORA.md` y `credenciales.local`.
 - **Backend fase 1:** proyecto Laravel 13 en `backend/` con PostgreSQL, tablas, seeders, Sanctum, roles, CORS,
   endpoints de login y de lectura, 19 pruebas en verde. Probado también con el servidor real (CORS, login, roles, 401).
 - Creada la base `sia_og_test` para las pruebas.
@@ -458,7 +458,7 @@ php vendor\bin\pint                # formatear código
 - [x] Mensajes de validación en español (reglas usadas por el proyecto).
 - [x] Probar el flujo completo en el navegador (estudiante radica → coordinación valida y aprueba).
 - [x] Que el estudiante vea el estado de su solicitud en el frontend ("Mis solicitudes").
-- [x] Commit de `backend/`, `BITACORA.md`, `CLAUDE.md` y los cambios del frontend (rama `feature/backend-laravel`, subida a GitHub).
+- [x] Commit de `backend/`, `BITACORA.md` y los cambios del frontend (rama `feature/backend-laravel`, subida a GitHub).
 - [x] Abrir pull request de `feature/backend-laravel` → `Main` (creado desde la web; `gh` no está instalado en este PC).
 
 ### Para la demostración (objetivo actual), en este orden
