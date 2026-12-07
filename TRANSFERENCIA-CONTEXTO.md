@@ -21,7 +21,7 @@ local: frontend Vue 3 y backend Laravel 13 con PostgreSQL. **Ahora se está publ
 > **Actualización 2026-12-07: la demostración está publicada y probada de punta a punta.**
 > Frontend: `https://sistema-integrado-de-opciones-de-gr.vercel.app` · API: `https://sia-og-api.onrender.com/api`
 > (Render desde `Main`, base en Neon). PR #2 y #3 fusionados. Ver la bitácora (2026-12-05 y 2026-12-07).
-> El `.env.local` de este PC apunta a Render; la copia para el backend local está en `.env.backend.local`.
+> El `.env.local` de este PC apunta al backend local (`http://localhost:8000/api`). Neon se reinició para la presentación.
 
 - Rama **`feature/demo`**. `Main` está en `e4845ce` (PR #1); `feature/demo` todavía **no está fusionada**.
 - **Azure se descartó** (2026-12-05): la suscripción Azure for Students no dejó continuar. `deploy/AZURE.md` y sus
